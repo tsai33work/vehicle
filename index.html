@@ -4,12 +4,12 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>松青營造｜車輛登記</title>
-<meta name="theme-color" content="#1f3b57">
+<meta name="theme-color" content="#eaf3fb">
 <style>
 :root{
-  --navy:#1f3b57; --navy2:#2d5579; --bg:#f3f5f8; --card:#fff; --line:#dde3ea; --text:#1d2733; --muted:#6b7785;
+  --navy:#4a8ac4; --navy2:#6fa6d8; --ink:#2c4a66; --soft:#eaf3fb; --bg:#f6f9fc; --card:#fff; --line:#dde3ea; --text:#1d2733; --muted:#6b7785;
   --ok:#1f8a5b; --okbg:#e3f4ec; --warn:#b26a00; --warnbg:#fff2dc; --bad:#c0392b; --badbg:#fbe7e5;
-  --sel:#2f7de1; --selbg:#dcebff; --busy:#cfd6de;
+  --sel:#7fb3e3; --selbg:#e3f0fb; --busy:#e3e7ec;
 }
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--text);
@@ -17,24 +17,24 @@ html,body{margin:0;background:var(--bg);color:var(--text);
 button{font:inherit;cursor:pointer}
 input,select,textarea{font:inherit}
 .hidden{display:none!important}
-header{background:var(--navy);color:#fff;padding:12px 16px calc(12px);position:sticky;top:0;z-index:20;
-  display:flex;align-items:center;gap:10px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header{background:var(--soft);color:var(--ink);border-bottom:1px solid #d6e6f4;padding:12px 16px calc(12px);position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:10px;box-shadow:0 1px 4px rgba(74,138,196,.08)}
 header h1{font-size:17px;margin:0;flex:1;letter-spacing:.5px}
-header h1 small{display:block;font-size:12px;opacity:.75;font-weight:400;letter-spacing:0}
+header h1 small{display:block;font-size:12px;opacity:.7;font-weight:400;letter-spacing:0}
 .who{font-size:14px;text-align:right;line-height:1.25}
 .who b{display:block}
-.who a{color:#cfe3ff;font-size:12px;text-decoration:none;margin-left:6px;cursor:pointer}
+.who a{color:var(--navy);font-size:12px;text-decoration:none;margin-left:6px;cursor:pointer}
 nav{display:flex;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
 nav button{flex:1;min-width:84px;border:0;background:none;padding:12px 6px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;font-size:15px}
-nav button.on{color:var(--navy);border-bottom-color:var(--navy);font-weight:700}
+nav button.on{color:var(--ink);border-bottom-color:var(--navy);font-weight:700}
 main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
 .step{display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 10px;font-size:15px}
-.step i{font-style:normal;background:var(--navy);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px}
+.step i{font-style:normal;background:var(--selbg);color:var(--navy);border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px}
 .step span{font-weight:400;color:var(--muted);font-size:13px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font-size:15px;color:var(--text)}
-.chip.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.chip.on{border-color:var(--navy);background:var(--selbg);color:var(--ink);font-weight:700}
 .chip:disabled{opacity:.4;cursor:not-allowed}
 .cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 .car{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px;text-align:left;position:relative}
@@ -42,7 +42,7 @@ main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
 .car .p{font-size:20px;font-weight:700;letter-spacing:1px;margin:2px 0}
 .car .b{font-size:14px}
 .car .s{margin-top:6px}
-.car.on{border-color:var(--navy);box-shadow:0 0 0 3px rgba(31,59,87,.15)}
+.car.on{border-color:var(--navy);background:#f3f8fd;box-shadow:0 0 0 3px rgba(74,138,196,.18)}
 .car:disabled{opacity:.5;cursor:not-allowed;background:#f7f7f7}
 .tag{display:inline-block;font-size:12px;border-radius:6px;padding:2px 8px;font-weight:600}
 .tag.ok{background:var(--okbg);color:var(--ok)} .tag.warn{background:var(--warnbg);color:var(--warn)}
@@ -57,21 +57,21 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 @media(min-width:560px){.slots{grid-template-columns:repeat(7,1fr)}}
 .slot{border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:8px 2px;font-size:14px;text-align:center;line-height:1.15;min-height:46px}
 .slot small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.slot.busy{background:var(--busy);border-color:var(--busy);color:#4d5966;cursor:not-allowed}
-.slot.busy small{color:#4d5966}
+.slot.busy{background:var(--busy);border-color:var(--busy);color:#7a8794;cursor:not-allowed}
+.slot.busy small{color:#7a8794}
 .slot.past{opacity:.35;cursor:not-allowed}
-.slot.sel{background:var(--sel);border-color:var(--sel);color:#fff}
-.slot.sel small{color:#e6f0ff}
-.slot.edge{background:#1660c4;border-color:#1660c4}
+.slot.sel{background:var(--selbg);border-color:var(--sel);color:var(--ink);font-weight:600}
+.slot.sel small{color:var(--navy)}
+.slot.edge{background:#c9e1f6;border-color:var(--navy)}
 .legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
 .legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid var(--line)}
-.legend .l1::before{background:#fff}.legend .l2::before{background:var(--busy)}.legend .l3::before{background:var(--sel)}
-.summary{background:#f7f9fb;border:1px dashed #b9c4cf;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.8}
-.summary b{color:var(--navy)}
+.legend .l1::before{background:#fff}.legend .l2::before{background:var(--busy)}.legend .l3::before{background:#c9e1f6}
+.summary{background:#f7fafd;border:1px dashed #b9c4cf;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.8}
+.summary b{color:var(--ink)}
 .btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:15px;background:var(--navy);color:#fff}
 .btn.big{width:100%;padding:15px;font-size:17px;margin-top:12px}
-.btn.sec{background:#e8edf2;color:var(--navy)}
-.btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)} .btn.warn{background:#d98b0b}
+.btn.sec{background:#edf3f9;color:var(--ink)}
+.btn.ok{background:#5cb48a} .btn.bad{background:#e07a6e} .btn.warn{background:#e8a743}
 .btn.sm{padding:7px 12px;font-size:13px;border-radius:8px}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .hint{font-size:13px;color:var(--muted);margin-top:8px}
@@ -85,8 +85,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 .tl .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .tl .hd b{font-size:16px}
 .bar{position:relative;height:30px;background:#eef2f6;border-radius:8px;overflow:hidden}
-.bar .seg{position:absolute;top:0;bottom:0;background:#7fa7d6;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;border-right:1px solid #fff}
-.bar .seg.use{background:#d98b0b}.bar .seg.done{background:#9aa6b2}
+.bar .seg{position:absolute;top:0;bottom:0;background:#b5d4f0;color:#2c4a66;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;border-right:1px solid #fff}
+.bar .seg.use{background:#f5d39a}.bar .seg.done{background:#dde2e7;color:#7a8794}
 .bar .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
 .ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
 .tl ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.7}
@@ -116,9 +116,9 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
 .modal .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
 .modal label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
 .modal input,.modal select,.modal textarea{width:100%}
-#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22303d;color:#fff;padding:12px 18px;border-radius:12px;
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#3d5468;color:#fff;padding:12px 18px;border-radius:12px;
   z-index:60;max-width:92vw;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .25s;opacity:0;pointer-events:none}
-#toast.show{opacity:1} #toast.bad{background:var(--bad)} #toast.ok{background:var(--ok)}
+#toast.show{opacity:1} #toast.bad{background:#d9675b} #toast.ok{background:#4fa77d}
 #loading{position:fixed;top:0;left:0;height:3px;background:#5fa8ff;z-index:70;width:0;transition:width .4s}
 #loading.on{width:80%}
 .subnav{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
@@ -136,6 +136,8 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
     <div class="step"><i>1</i>請點選你的名字</div>
     <div class="names" id="nameList"><div class="empty">載入中…</div></div>
     <div class="hint">名單由管理者建立；沒有你的名字請洽管理者。</div>
+    <div id="backLink" class="hidden" style="text-align:right;margin-top:10px"><a style="font-size:13px;color:var(--muted);cursor:pointer" onclick="$('backList').classList.toggle('hidden')">後台管理登入 ›</a></div>
+    <div class="names hidden" id="backList" style="margin-top:8px"></div>
   </div>
   <div class="card hidden" id="pinCard">
     <div class="pinbox">
@@ -279,6 +281,8 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
    ============================================================ */
 const API_URL = 'https://script.google.com/macros/s/AKfycbzCUksoszHmDrDFJQcrHSaKIaQl2WtjKU-cG65xpWlwyF7mE5Ptqy8XfsK9lZ15bn8hUw/exec';
 
+// 只負責後台、不使用車輛的帳號：不顯示在人員名單，從登入頁下方「後台管理登入」進入
+const BACKEND_ONLY = ['松青'];
 const PURPOSES = ['工地巡查', '開會', '送件', '採購', '拜訪業主'];
 const REFRESH_MS = 30000;   // 自動同步間隔（30 秒）
 
@@ -364,11 +368,13 @@ async function showLogin() {
   $('vApp').classList.add('hidden'); $('vLogin').classList.remove('hidden');
   backToNames();
   try {
-    const users = await api('users');
-    $('nameList').innerHTML = users.length ? users.map(u =>
-      `<button class="${u.hasPin ? '' : 'new'}" data-n="${esc(u.name)}" data-new="${u.hasPin ? 0 : 1}">${esc(u.name)}</button>`).join('')
-      : '<div class="empty">尚無人員，請管理者先執行 setup</div>';
-    $('nameList').querySelectorAll('button').forEach(b => b.onclick = () => pickName(b.dataset.n, b.dataset.new === '1'));
+    const all = await api('users');
+    const users = all.filter(u => !BACKEND_ONLY.includes(u.name)), backs = all.filter(u => BACKEND_ONLY.includes(u.name));
+    const btn = u => `<button class="${u.hasPin ? '' : 'new'}" data-n="${esc(u.name)}" data-new="${u.hasPin ? 0 : 1}">${esc(u.name)}</button>`;
+    $('nameList').innerHTML = users.length ? users.map(btn).join('') : '<div class="empty">尚無人員，請管理者先建立</div>';
+    $('backList').innerHTML = backs.map(btn).join('');
+    $('backLink').classList.toggle('hidden', !backs.length);
+    document.querySelectorAll('#nameList button,#backList button').forEach(b => b.onclick = () => pickName(b.dataset.n, b.dataset.new === '1'));
   } catch (e) { $('nameList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 function backToNames() { $('pickName').classList.remove('hidden'); $('pinCard').classList.add('hidden'); }
@@ -427,7 +433,7 @@ async function submitPin() {
 }
 function logout(expired) {
   if (!expired && S.token) api('logout', {}, true).catch(() => {});
-  S.token = ''; store.del('vt_token'); clearInterval(S.timer);
+  S.token = ''; S.tab = 'book'; store.del('vt_token'); clearInterval(S.timer);
   if (expired) toast('登入已逾時，請重新登入', 'bad');
   showLogin();
 }
@@ -450,6 +456,9 @@ async function startApp() {
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('meName').textContent = S.name; $('meRole').textContent = S.role === '管理者' ? '管理者' : '';
   $('tabAdmin').classList.toggle('hidden', S.role !== '管理者');
+  const backOnly = BACKEND_ONLY.includes(S.name);
+  ['book', 'mine'].forEach(t => document.querySelector(`#tabs [data-tab="${t}"]`).classList.toggle('hidden', backOnly));
+  if (backOnly && (S.tab === 'book' || S.tab === 'mine')) S.tab = S.role === '管理者' ? 'admin' : 'sched';
   $('todayLbl').textContent = '今天 ' + fmtDate(S.today);
   if (!S.date || S.date < S.today) S.date = S.today;
   if (!S.schedDate) S.schedDate = S.today;
