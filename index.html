@@ -73,6 +73,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 .btn.sec{background:#edf3f9;color:var(--ink)}
 .btn.ok{background:#5cb48a} .btn.bad{background:#e07a6e} .btn.warn{background:#e8a743}
 .btn.sm{padding:7px 12px;font-size:13px;border-radius:8px}
+.ops{display:grid;grid-template-columns:96px 84px 64px;gap:6px}
+.ops .btn{width:100%;text-align:center;white-space:nowrap}
 .btn:disabled{opacity:.45;cursor:not-allowed}
 .hint{font-size:13px;color:var(--muted);margin-top:8px}
 .err{color:var(--bad);font-size:14px;margin-top:8px}
@@ -161,7 +163,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
     <button data-tab="book" class="on">登記用車</button>
     <button data-tab="sched">車輛時程</button>
     <button data-tab="mine">我的登記</button>
-    <button data-tab="hist">進出歷程</button>
+    <button data-tab="hist">使用歷程</button>
     <button data-tab="admin" class="hidden" id="tabAdmin">管理後台</button>
   </nav>
   <main>
@@ -189,11 +191,6 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
         <div class="legend"><span class="l1">可登記</span><span class="l2">已被登記</span><span class="l3">你選的時段</span></div>
       </div>
       <div class="card">
-        <div class="step"><i>5</i>事由 / 目的地</div>
-        <div class="chips" id="purposeChips" style="margin-bottom:10px"></div>
-        <input type="text" id="purpose" class="grow" style="width:100%" maxlength="60" placeholder="例：○○工地巡查、送件到新北市政府">
-      </div>
-      <div class="card">
         <div class="summary" id="summary"></div>
         <button class="btn big" id="btnBook" disabled onclick="confirmBook()">確認登記</button>
         <div class="sync" id="syncLbl" style="margin-top:8px"></div>
@@ -213,11 +210,11 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
 
     <!-- 我的登記 -->
     <div id="pMine" class="hidden">
-      <div class="hint" style="margin:-4px 0 10px">當天到了要用車時按「取車」，回來按「還車」，系統會記錄進出歷程。</div>
+      <div class="hint" style="margin:-4px 0 10px">當天到了要用車時按「取車」，回來按「還車」，系統會記錄使用歷程。</div>
       <div class="list" id="mineList"></div>
     </div>
 
-    <!-- 進出歷程 -->
+    <!-- 使用歷程 -->
     <div id="pHist" class="hidden">
       <div class="card">
         <div class="row" style="margin-bottom:10px">
@@ -261,7 +258,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <input type="date" id="allFrom"> ～ <input type="date" id="allTo">
           <button class="btn sm" onclick="loadAll()">查詢</button>
         </div>
-        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>事由</th><th>狀態</th><th>里程</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
+        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>狀態</th><th>里程</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
       </div>
     </div>
   </main>
@@ -283,13 +280,13 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzCUksoszHmDrDFJQcrHSaK
 
 // 只負責後台、不使用車輛的帳號：不顯示在人員名單，從登入頁下方「後台管理登入」進入
 const BACKEND_ONLY = ['松青'];
-const PURPOSES = ['工地巡查', '開會', '送件', '採購', '拜訪業主'];
+const NO_PURPOSE = '—';   // 已取消「事由／目的地」欄位，後端仍需一個值
 const REFRESH_MS = 30000;   // 自動同步間隔（30 秒）
 
 /* ---------------- 狀態 ---------------- */
 const S = {
   token: '', name: '', role: '',
-  cars: [], inUse: {}, today: '', now: '', slot: { start: '07:00', end: '21:00', minutes: 30 },
+  cars: [], inUse: {}, today: '', now: '', slot: { start: '07:00', end: '21:00', minutes: 60 },
   type: '汽車', carId: '', date: '', dayBookings: [], selA: -1, selB: -1, pickStage: 0,
   schedDate: '', tab: 'book', timer: null
 };
@@ -451,7 +448,7 @@ async function openChangePin() {
 async function startApp() {
   try {
     const d = await api('init');
-    Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: d.slot });
+    Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: Object.assign({}, d.slot, { minutes: 60 }) });
   } catch (e) { if (e.code !== 'AUTH') toast(e.message, 'bad'); return; }
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('meName').textContent = S.name; $('meRole').textContent = S.role === '管理者' ? '管理者' : '';
@@ -519,14 +516,9 @@ function renderBookForm() {
     .map(p => `<button class="chip" data-a="${p[1]}" data-b="${p[2]}">${p[0]} ${p[1]}–${p[2]}</button>`).join('');
   $('presetChips').querySelectorAll('button').forEach(b => b.onclick = () => preset(b.dataset.a, b.dataset.b));
 
-  $('purposeChips').innerHTML = PURPOSES.map(p => `<button class="chip" data-p="${p}">${p}</button>`).join('');
-  $('purposeChips').querySelectorAll('button').forEach(b => b.onclick = () => {
-    const i = $('purpose'); i.value = b.dataset.p + (i.value && !PURPOSES.includes(i.value) ? '｜' + i.value : '｜'); i.focus(); renderSummary();
-  });
   renderSummary();
 }
 $('dateInput').onchange = e => { if (e.target.value) setDate(e.target.value < S.today ? S.today : e.target.value); };
-$('purpose').oninput = renderSummary;
 
 function setDate(d) { S.date = d; $('dateInput').value = d; resetSel(); renderBookForm(); loadDay(); }
 function resetSel() { S.selA = -1; S.selB = -1; S.pickStage = 0; }
@@ -592,25 +584,24 @@ function selRange() {
   return { start: cs[lo], end: toT(toMin(cs[hi]) + S.slot.minutes) };
 }
 function renderSummary() {
-  const car = S.cars.find(c => c.id === S.carId), r = selRange(), p = $('purpose').value.trim();
+  const car = S.cars.find(c => c.id === S.carId), r = selRange();
   $('summary').innerHTML =
     `人員：<b>${esc(S.name)}</b><br>車輛：<b>${car ? esc(car.type + '｜' + carLabel(car)) : '—'}</b><br>` +
     `日期：<b>${S.date ? fmtDate(S.date) : '—'}</b><br>時段：<b>${r ? r.start + ' ～ ' + r.end : '—'}</b>` +
-    (r && S.pickStage === 1 ? ' <span class="hint">（可再點一格作為結束時段）</span>' : '') +
-    `<br>事由：<b>${p ? esc(p) : '—'}</b>`;
-  $('btnBook').disabled = !(car && r && p);
+    (r && S.pickStage === 1 ? ' <span class="hint">（可再點一格作為結束時段）</span>' : '');
+  $('btnBook').disabled = !(car && r);
 }
 async function confirmBook() {
-  const car = S.cars.find(c => c.id === S.carId), r = selRange(), p = $('purpose').value.trim();
-  if (!car || !r || !p) return;
+  const car = S.cars.find(c => c.id === S.carId), r = selRange();
+  if (!car || !r) return;
   const ok = await modal('確認登記',
-    `<div class="summary">${esc(car.type)}｜<b>${esc(carLabel(car))}</b><br>${fmtDate(S.date)} <b>${r.start} ～ ${r.end}</b><br>事由：${esc(p)}</div>`,
+    `<div class="summary">${esc(car.type)}｜<b>${esc(carLabel(car))}</b><br>${fmtDate(S.date)} <b>${r.start} ～ ${r.end}</b></div>`,
     [{ text: '再改一下', cls: 'sec' }, { text: '確定登記', value: 1 }]);
   if (!ok) return;
   try {
-    await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: p });
+    await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: NO_PURPOSE });
     toast(`登記完成：${carLabel(car)} ${r.start}～${r.end}`, 'ok');
-    resetSel(); $('purpose').value = '';
+    resetSel();
     await loadDay();
   } catch (e) {
     toast(e.message, 'bad');
@@ -647,7 +638,7 @@ async function loadSched(quiet) {
       });
       if (S.schedDate === S.today) { const nm = toMin(S.now); if (nm >= st && nm <= en) html += `<div class="now" style="left:${(nm - st) / span * 100}%"></div>`; }
       html += `</div><div class="ticks">${[0, 1, 2, 3, 4].map(k => `<span>${toT(st + Math.round(span * k / 4 / 60) * 60)}</span>`).join('')}</div>`;
-      html += bs.length ? '<ul>' + bs.map(b => `<li>${b.start}～${b.end}　${esc(b.name)}　${esc(b.purpose)} ${statusTag(b.status)}</li>`).join('') + '</ul>'
+      html += bs.length ? '<ul>' + bs.map(b => `<li>${b.start}～${b.end}　${esc(b.name)} ${statusTag(b.status)}</li>`).join('') + '</ul>'
         : '<div class="hint">這天沒有人登記</div>';
       html += '</div>';
     });
@@ -671,8 +662,7 @@ function itemHtml(b, mine) {
   if (b.status === '使用中') acts += `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">還車（入）</button>`;
   const km = b.outKm || b.inKm ? `<br>里程：${esc(b.outKm || '—')} → ${esc(b.inKm || '—')}${b.outKm && b.inKm ? `（${b.inKm - b.outKm} km）` : ''}` : '';
   return `<div class="item"><div class="top"><div class="when">${fmtDate(b.date)} ${b.start}～${b.end}</div>${statusTag(b.status)}</div>
-    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}<br>事由：${esc(b.purpose)}
-    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${km}${b.note ? `<br>備註：${esc(b.note)}` : ''}</div>
+    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${km}${b.note ? `<br>備註：${esc(b.note)}` : ''}</div>
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function bindItemActs(root, reload) {
@@ -700,7 +690,7 @@ async function doAct(act, id, reload) {
   } catch (e) { toast(e.message, 'bad'); }
 }
 
-/* ---------------- 進出歷程 ---------------- */
+/* ---------------- 使用歷程 ---------------- */
 function fillCarSelect() {
   const v = $('histCar').value;
   $('histCar').innerHTML = '<option value="">全部車輛</option>' + S.cars.map(c => `<option value="${c.id}">${esc(c.type + '｜' + carLabel(c))}</option>`).join('');
@@ -732,11 +722,11 @@ async function loadUsers() {
       <td>${u.role === '管理者' ? '<span class="tag info">管理者</span>' : '一般'}</td>
       <td>${u.status === '啟用' ? '<span class="tag ok">啟用</span>' : '<span class="tag mute">停用</span>'}</td>
       <td>${u.hasPin ? '已設定' : '<span class="tag warn">待設定</span>'}</td><td style="white-space:nowrap">${esc(u.lastLogin || '—')}</td>
-      <td style="white-space:nowrap">
+      <td><div class="ops">
         <button class="btn sec sm" data-u="${esc(u.name)}" data-op="role">${u.role === '管理者' ? '改為一般' : '設為管理者'}</button>
         <button class="btn sec sm" data-u="${esc(u.name)}" data-op="reset">重設PIN</button>
         <button class="btn ${u.status === '啟用' ? 'bad' : 'ok'} sm" data-u="${esc(u.name)}" data-op="status">${u.status === '啟用' ? '停用' : '啟用'}</button>
-      </td></tr>`).join('');
+      </div></td></tr>`).join('');
     $('userBody').querySelectorAll('[data-op]').forEach(b => b.onclick = () => userOp(b.dataset.u, b.dataset.op, us.find(x => x.name === b.dataset.u)));
   } catch (e) { toast(e.message, 'bad'); }
 }
@@ -792,7 +782,7 @@ async function loadAll() {
       if (b.status === '已預約') acts = `<button class="btn sec sm" data-act="cancel" data-id="${b.id}">取消</button>`;
       if (b.status === '使用中') acts = `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">代為還車</button>`;
       return `<tr><td style="white-space:nowrap">${fmtDate(b.date)}</td><td style="white-space:nowrap">${b.start}～${b.end}</td><td>${esc(b.name)}</td>
-        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(b.purpose)}</td><td>${statusTag(b.status)}</td>
+        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${statusTag(b.status)}</td>
         <td>${esc(b.outKm || '')}${b.inKm ? '→' + esc(b.inKm) : ''}</td><td>${acts}</td></tr>`;
     }).join('') : '<tr><td colspan="8" class="empty">這段期間沒有登記</td></tr>';
     bindItemActs($('allBody'), loadAll);
