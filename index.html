@@ -1,0 +1,803 @@
+測試 hello
+line2<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>松青營造｜車輛登記</title>
+<meta name="theme-color" content="#1f3b57">
+<style>
+:root{
+  --navy:#1f3b57; --navy2:#2d5579; --bg:#f3f5f8; --card:#fff; --line:#dde3ea; --text:#1d2733; --muted:#6b7785;
+  --ok:#1f8a5b; --okbg:#e3f4ec; --warn:#b26a00; --warnbg:#fff2dc; --bad:#c0392b; --badbg:#fbe7e5;
+  --sel:#2f7de1; --selbg:#dcebff; --busy:#cfd6de;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--text);
+  font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;font-size:16px;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer}
+input,select,textarea{font:inherit}
+.hidden{display:none!important}
+header{background:var(--navy);color:#fff;padding:12px 16px calc(12px);position:sticky;top:0;z-index:20;
+  display:flex;align-items:center;gap:10px;box-shadow:0 2px 6px rgba(0,0,0,.15)}
+header h1{font-size:17px;margin:0;flex:1;letter-spacing:.5px}
+header h1 small{display:block;font-size:12px;opacity:.75;font-weight:400;letter-spacing:0}
+.who{font-size:14px;text-align:right;line-height:1.25}
+.who b{display:block}
+.who a{color:#cfe3ff;font-size:12px;text-decoration:none;margin-left:6px;cursor:pointer}
+nav{display:flex;background:#fff;border-bottom:1px solid var(--line);overflow-x:auto}
+nav button{flex:1;min-width:84px;border:0;background:none;padding:12px 6px;color:var(--muted);border-bottom:3px solid transparent;white-space:nowrap;font-size:15px}
+nav button.on{color:var(--navy);border-bottom-color:var(--navy);font-weight:700}
+main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:14px}
+.step{display:flex;align-items:center;gap:8px;font-weight:700;margin:0 0 10px;font-size:15px}
+.step i{font-style:normal;background:var(--navy);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-grid;place-items:center;font-size:13px}
+.step span{font-weight:400;color:var(--muted);font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:9px 16px;font-size:15px;color:var(--text)}
+.chip.on{border-color:var(--navy);background:var(--navy);color:#fff}
+.chip:disabled{opacity:.4;cursor:not-allowed}
+.cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.car{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px;text-align:left;position:relative}
+.car .t{font-size:12px;color:var(--muted)}
+.car .p{font-size:20px;font-weight:700;letter-spacing:1px;margin:2px 0}
+.car .b{font-size:14px}
+.car .s{margin-top:6px}
+.car.on{border-color:var(--navy);box-shadow:0 0 0 3px rgba(31,59,87,.15)}
+.car:disabled{opacity:.5;cursor:not-allowed;background:#f7f7f7}
+.tag{display:inline-block;font-size:12px;border-radius:6px;padding:2px 8px;font-weight:600}
+.tag.ok{background:var(--okbg);color:var(--ok)} .tag.warn{background:var(--warnbg);color:var(--warn)}
+.tag.bad{background:var(--badbg);color:var(--bad)} .tag.info{background:var(--selbg);color:var(--sel)}
+.tag.mute{background:#eef1f4;color:var(--muted)}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+input[type=date],input[type=text],input[type=number],input[type=month],select,textarea{
+  border:1.5px solid var(--line);border-radius:10px;padding:9px 12px;background:#fff;color:var(--text);min-height:42px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
+.grow{flex:1;min-width:160px}
+.slots{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+@media(min-width:560px){.slots{grid-template-columns:repeat(7,1fr)}}
+.slot{border:1.5px solid var(--line);border-radius:8px;background:#fff;padding:8px 2px;font-size:14px;text-align:center;line-height:1.15;min-height:46px}
+.slot small{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slot.busy{background:var(--busy);border-color:var(--busy);color:#4d5966;cursor:not-allowed}
+.slot.busy small{color:#4d5966}
+.slot.past{opacity:.35;cursor:not-allowed}
+.slot.sel{background:var(--sel);border-color:var(--sel);color:#fff}
+.slot.sel small{color:#e6f0ff}
+.slot.edge{background:#1660c4;border-color:#1660c4}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:4px;vertical-align:-2px;border:1px solid var(--line)}
+.legend .l1::before{background:#fff}.legend .l2::before{background:var(--busy)}.legend .l3::before{background:var(--sel)}
+.summary{background:#f7f9fb;border:1px dashed #b9c4cf;border-radius:12px;padding:12px 14px;font-size:15px;line-height:1.8}
+.summary b{color:var(--navy)}
+.btn{border:0;border-radius:10px;padding:11px 18px;font-weight:700;font-size:15px;background:var(--navy);color:#fff}
+.btn.big{width:100%;padding:15px;font-size:17px;margin-top:12px}
+.btn.sec{background:#e8edf2;color:var(--navy)}
+.btn.ok{background:var(--ok)} .btn.bad{background:var(--bad)} .btn.warn{background:#d98b0b}
+.btn.sm{padding:7px 12px;font-size:13px;border-radius:8px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.hint{font-size:13px;color:var(--muted);margin-top:8px}
+.err{color:var(--bad);font-size:14px;margin-top:8px}
+.list .item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.item .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.item .when{font-weight:700;font-size:16px}
+.item .meta{font-size:14px;color:var(--muted);margin-top:4px;line-height:1.6}
+.item .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.tl{margin-bottom:16px}
+.tl .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
+.tl .hd b{font-size:16px}
+.bar{position:relative;height:30px;background:#eef2f6;border-radius:8px;overflow:hidden}
+.bar .seg{position:absolute;top:0;bottom:0;background:#7fa7d6;color:#fff;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;border-right:1px solid #fff}
+.bar .seg.use{background:#d98b0b}.bar .seg.done{background:#9aa6b2}
+.bar .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
+.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+.tl ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.7}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position:sticky;top:0}
+.tablewrap{overflow-x:auto}
+/* 登入 */
+.login{max-width:440px;margin:30px auto;padding:0 16px}
+.login .logo{text-align:center;margin:10px 0 20px}
+.login .logo div{font-size:24px;font-weight:800;color:var(--navy);letter-spacing:2px}
+.login .logo small{color:var(--muted)}
+.names{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.names button{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:14px 4px;font-size:17px;font-weight:600}
+.names button.new::after{content:"首次";display:block;font-size:11px;color:var(--warn);font-weight:400}
+.pinbox{text-align:center}
+.dots{display:flex;justify-content:center;gap:12px;margin:14px 0}
+.dots span{width:16px;height:16px;border-radius:50%;border:2px solid var(--navy)}
+.dots span.f{background:var(--navy)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:300px;margin:0 auto}
+.pad button{border:0;background:#fff;border-radius:14px;padding:16px 0;font-size:24px;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.pad button.fn{font-size:15px;background:#e8edf2;color:var(--navy)}
+/* modal & toast */
+.mask{position:fixed;inset:0;background:rgba(20,30,40,.45);display:grid;place-items:center;z-index:50;padding:16px}
+.modal{background:#fff;border-radius:16px;max-width:420px;width:100%;padding:18px;max-height:90vh;overflow:auto}
+.modal h3{margin:0 0 12px;font-size:18px}
+.modal .acts{display:flex;gap:10px;justify-content:flex-end;margin-top:16px}
+.modal label{display:block;font-size:14px;color:var(--muted);margin:10px 0 4px}
+.modal input,.modal select,.modal textarea{width:100%}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#22303d;color:#fff;padding:12px 18px;border-radius:12px;
+  z-index:60;max-width:92vw;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25);transition:opacity .25s;opacity:0;pointer-events:none}
+#toast.show{opacity:1} #toast.bad{background:var(--bad)} #toast.ok{background:var(--ok)}
+#loading{position:fixed;top:0;left:0;height:3px;background:#5fa8ff;z-index:70;width:0;transition:width .4s}
+#loading.on{width:80%}
+.subnav{display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.empty{color:var(--muted);text-align:center;padding:24px 0;font-size:15px}
+.sync{font-size:12px;color:var(--muted);text-align:right;margin-top:-6px;margin-bottom:8px}
+</style>
+</head>
+<body>
+<div id="loading"></div>
+
+<!-- ======================== 登入 ======================== -->
+<section id="vLogin" class="login hidden">
+  <div class="logo"><div>松青營造</div><small>公務車輛登記系統</small></div>
+  <div class="card" id="pickName">
+    <div class="step"><i>1</i>請點選你的名字</div>
+    <div class="names" id="nameList"><div class="empty">載入中…</div></div>
+    <div class="hint">名單由管理者建立；沒有你的名字請洽管理者。</div>
+  </div>
+  <div class="card hidden" id="pinCard">
+    <div class="pinbox">
+      <div style="font-size:18px;font-weight:700" id="pinTitle"></div>
+      <div class="hint" id="pinHint"></div>
+      <div class="dots" id="dots"></div>
+      <div class="err" id="pinErr"></div>
+      <div class="pad" id="pad"></div>
+      <div style="margin-top:14px"><button class="btn sec sm" onclick="backToNames()">← 換人</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================== 主畫面 ======================== -->
+<section id="vApp" class="hidden">
+  <header>
+    <h1>松青營造 車輛登記<small id="todayLbl"></small></h1>
+    <div class="who"><b id="meName"></b><span id="meRole"></span><a onclick="openChangePin()">改PIN</a><a onclick="logout()">登出</a></div>
+  </header>
+  <nav id="tabs">
+    <button data-tab="book" class="on">登記用車</button>
+    <button data-tab="sched">車輛時程</button>
+    <button data-tab="mine">我的登記</button>
+    <button data-tab="hist">進出歷程</button>
+    <button data-tab="admin" class="hidden" id="tabAdmin">管理後台</button>
+  </nav>
+  <main>
+    <!-- 登記用車 -->
+    <div id="pBook">
+      <div class="card">
+        <div class="step"><i>1</i>汽車 / 機車</div>
+        <div class="chips" id="typeChips"></div>
+      </div>
+      <div class="card">
+        <div class="step"><i>2</i>車輛廠牌及車號</div>
+        <div class="cars" id="carList"></div>
+      </div>
+      <div class="card">
+        <div class="step"><i>3</i>日期</div>
+        <div class="row">
+          <div class="chips" id="dateChips"></div>
+          <input type="date" id="dateInput">
+        </div>
+      </div>
+      <div class="card">
+        <div class="step"><i>4</i>時段 <span>點開始時段，再點結束時段</span></div>
+        <div class="chips" id="presetChips"></div>
+        <div id="slotWrap"><div class="empty">請先選擇車輛和日期</div></div>
+        <div class="legend"><span class="l1">可登記</span><span class="l2">已被登記</span><span class="l3">你選的時段</span></div>
+      </div>
+      <div class="card">
+        <div class="step"><i>5</i>事由 / 目的地</div>
+        <div class="chips" id="purposeChips" style="margin-bottom:10px"></div>
+        <input type="text" id="purpose" class="grow" style="width:100%" maxlength="60" placeholder="例：○○工地巡查、送件到新北市政府">
+      </div>
+      <div class="card">
+        <div class="summary" id="summary"></div>
+        <button class="btn big" id="btnBook" disabled onclick="confirmBook()">確認登記</button>
+        <div class="sync" id="syncLbl" style="margin-top:8px"></div>
+      </div>
+    </div>
+
+    <!-- 車輛時程 -->
+    <div id="pSched" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:12px">
+          <div class="chips" id="schedDateChips"></div>
+          <input type="date" id="schedDate">
+        </div>
+        <div id="schedBody"></div>
+      </div>
+    </div>
+
+    <!-- 我的登記 -->
+    <div id="pMine" class="hidden">
+      <div class="hint" style="margin:-4px 0 10px">當天到了要用車時按「取車」，回來按「還車」，系統會記錄進出歷程。</div>
+      <div class="list" id="mineList"></div>
+    </div>
+
+    <!-- 進出歷程 -->
+    <div id="pHist" class="hidden">
+      <div class="card">
+        <div class="row" style="margin-bottom:10px">
+          <input type="month" id="histMonth">
+          <select id="histCar" class="grow"></select>
+          <button class="btn sm" onclick="loadHist()">查詢</button>
+        </div>
+        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>里程</th><th>說明</th></tr></thead>
+        <tbody id="histBody"></tbody></table></div>
+      </div>
+    </div>
+
+    <!-- 管理後台 -->
+    <div id="pAdmin" class="hidden">
+      <div class="subnav" id="adminNav">
+        <button class="chip on" data-a="users">人員管理</button>
+        <button class="chip" data-a="cars">車輛管理</button>
+        <button class="chip" data-a="all">全部登記</button>
+      </div>
+      <div id="aUsers" class="card">
+        <div class="row" style="margin-bottom:12px">
+          <input type="text" id="newUser" class="grow" placeholder="輸入同仁姓名" maxlength="20">
+          <select id="newRole"><option>一般</option><option>管理者</option></select>
+          <button class="btn" onclick="addUser()">新增人員</button>
+        </div>
+        <div class="hint" style="margin:-4px 0 10px">新增後，同仁第一次登入時自行設定 PIN。忘記 PIN 時按「重設PIN」，對方下次登入重新設定。</div>
+        <div class="tablewrap"><table><thead><tr><th>姓名</th><th>角色</th><th>狀態</th><th>PIN</th><th>最後登入</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table></div>
+      </div>
+      <div id="aCars" class="card hidden">
+        <div class="row" style="margin-bottom:12px">
+          <select id="newCarType"><option>汽車</option><option>機車</option></select>
+          <input type="text" id="newCarBrand" class="grow" placeholder="廠牌車款，例：TOYOTA Altis" maxlength="30">
+          <input type="text" id="newCarPlate" style="width:140px" placeholder="車號 ABC-1234" maxlength="12">
+          <button class="btn" onclick="addCar()">新增車輛</button>
+        </div>
+        <div class="tablewrap"><table><thead><tr><th>編號</th><th>類型</th><th>廠牌</th><th>車號</th><th>狀態</th><th>備註</th><th>操作</th></tr></thead><tbody id="carBody"></tbody></table></div>
+        <div class="hint">「維修」或「停用」的車輛不能被登記；已登記的預約不會自動取消，請到「全部登記」處理。</div>
+      </div>
+      <div id="aAll" class="card hidden">
+        <div class="row" style="margin-bottom:10px">
+          <input type="date" id="allFrom"> ～ <input type="date" id="allTo">
+          <button class="btn sm" onclick="loadAll()">查詢</button>
+        </div>
+        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>事由</th><th>狀態</th><th>里程</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
+      </div>
+    </div>
+  </main>
+</section>
+
+<!-- 尚未設定 -->
+<section id="vSetup" class="login hidden">
+  <div class="card"><h3 style="margin-top:0">尚未連接 Google 試算表</h3>
+  <p>請用記事本打開 <b>index.html</b>，把最上方程式中的 <code>API_URL</code> 換成 Apps Script「網頁應用程式」的網址，再上傳到 GitHub。</p></div>
+</section>
+
+<div id="toast"></div>
+
+<script>
+/* ============================================================
+   ★ 把這裡換成 Apps Script 部署後的「網頁應用程式」網址 ★
+   ============================================================ */
+const API_URL = 'https://script.google.com/macros/s/AKfycbzCUksoszHmDrDFJQcrHSaKIaQl2WtjKU-cG65xpWlwyF7mE5Ptqy8XfsK9lZ15bn8hUw/exec';
+
+const PURPOSES = ['工地巡查', '開會', '送件', '採購', '拜訪業主'];
+const REFRESH_MS = 30000;   // 自動同步間隔（30 秒）
+
+/* ---------------- 狀態 ---------------- */
+const S = {
+  token: '', name: '', role: '',
+  cars: [], inUse: {}, today: '', now: '', slot: { start: '07:00', end: '21:00', minutes: 30 },
+  type: '汽車', carId: '', date: '', dayBookings: [], selA: -1, selB: -1, pickStage: 0,
+  schedDate: '', tab: 'book', timer: null
+};
+const store = {
+  get(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } },
+  set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} },
+  del(k) { try { localStorage.removeItem(k); } catch (e) {} }
+};
+const $ = id => document.getElementById(id);
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/* ---------------- API ---------------- */
+let pending = 0;
+async function api(action, payload = {}, quiet) {
+  if (!quiet) { pending++; $('loading').classList.add('on'); }
+  try {
+    const res = await fetch(API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify(Object.assign({ action, token: S.token }, payload))
+    });
+    const j = await res.json();
+    if (!j.ok) {
+      const e = new Error(j.error || '發生錯誤'); e.code = j.code;
+      if (j.code === 'AUTH') { logout(true); }
+      throw e;
+    }
+    return j.data;
+  } catch (e) {
+    if (e instanceof TypeError) throw new Error('連線失敗，請確認網路後再試');
+    throw e;
+  } finally {
+    if (!quiet && --pending <= 0) { pending = 0; $('loading').classList.remove('on'); }
+  }
+}
+
+/* ---------------- 共用 UI ---------------- */
+let toastT;
+function toast(msg, kind) {
+  const t = $('toast'); t.textContent = msg; t.className = 'show ' + (kind || '');
+  clearTimeout(toastT); toastT = setTimeout(() => t.className = '', kind === 'bad' ? 4500 : 2600);
+}
+function modal(title, html, buttons) {
+  return new Promise(resolve => {
+    const m = document.createElement('div'); m.className = 'mask';
+    m.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div>${html}</div><div class="acts"></div></div>`;
+    const acts = m.querySelector('.acts');
+    buttons.forEach(b => {
+      const el = document.createElement('button'); el.className = 'btn ' + (b.cls || ''); el.textContent = b.text;
+      el.onclick = () => {
+        const vals = {}; m.querySelectorAll('[data-k]').forEach(i => vals[i.dataset.k] = i.value);
+        if (b.check) { const msg = b.check(vals); if (msg) { toast(msg, 'bad'); return; } }
+        m.remove(); resolve(b.value === undefined ? null : Object.assign({ btn: b.value }, vals));
+      };
+      acts.appendChild(el);
+    });
+    m.addEventListener('click', e => { if (e.target === m) { m.remove(); resolve(null); } });
+    document.body.appendChild(m);
+    const f = m.querySelector('input'); if (f) setTimeout(() => f.focus(), 50);
+  });
+}
+const toMin = t => { const [h, m] = t.split(':').map(Number); return h * 60 + m; };
+const toT = n => String(Math.floor(n / 60)).padStart(2, '0') + ':' + String(n % 60).padStart(2, '0');
+function addDays(d, n) { const [y, m, dd] = d.split('-').map(Number); const x = new Date(Date.UTC(y, m - 1, dd + n)); return x.toISOString().slice(0, 10); }
+function wk(d) { const [y, m, dd] = d.split('-').map(Number); return '日一二三四五六'[new Date(Date.UTC(y, m - 1, dd)).getUTCDay()]; }
+function fmtDate(d) { return d ? `${+d.slice(5, 7)}/${+d.slice(8, 10)}（${wk(d)}）` : ''; }
+function statusTag(s) {
+  const c = { '已預約': 'info', '使用中': 'warn', '已還車': 'ok', '取消': 'mute' }[s] || 'mute';
+  return `<span class="tag ${c}">${esc(s)}</span>`;
+}
+function carLabel(c) { return `${c.brand} ${c.plate}`; }
+
+/* ---------------- 登入 ---------------- */
+let loginName = '', loginNew = false, pinBuf = '', pinFirst = '';
+async function showLogin() {
+  $('vApp').classList.add('hidden'); $('vLogin').classList.remove('hidden');
+  backToNames();
+  try {
+    const users = await api('users');
+    $('nameList').innerHTML = users.length ? users.map(u =>
+      `<button class="${u.hasPin ? '' : 'new'}" data-n="${esc(u.name)}" data-new="${u.hasPin ? 0 : 1}">${esc(u.name)}</button>`).join('')
+      : '<div class="empty">尚無人員，請管理者先執行 setup</div>';
+    $('nameList').querySelectorAll('button').forEach(b => b.onclick = () => pickName(b.dataset.n, b.dataset.new === '1'));
+  } catch (e) { $('nameList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+function backToNames() { $('pickName').classList.remove('hidden'); $('pinCard').classList.add('hidden'); }
+function pickName(n, isNew) {
+  loginName = n; loginNew = isNew; pinBuf = ''; pinFirst = '';
+  $('pickName').classList.add('hidden'); $('pinCard').classList.remove('hidden');
+  $('pinErr').textContent = '';
+  renderPin();
+}
+function renderPin() {
+  if (loginNew) {
+    $('pinTitle').textContent = `${loginName}，第一次登入`;
+    $('pinHint').textContent = pinFirst ? '請再輸入一次確認' : '請設定你的 PIN（4～6 位數字），之後用它登入';
+  } else {
+    $('pinTitle').textContent = `${loginName}，請輸入 PIN`;
+    $('pinHint').textContent = '忘記 PIN 請洽管理者重設';
+  }
+  const len = Math.max(4, pinBuf.length);
+  $('dots').innerHTML = Array.from({ length: Math.min(6, len) }, (_, i) => `<span class="${i < pinBuf.length ? 'f' : ''}"></span>`).join('');
+  const keys = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '清除', '0', '確定'];
+  $('pad').innerHTML = keys.map(k => `<button class="${k.length > 1 ? 'fn' : ''}" data-k="${k}">${k}</button>`).join('');
+  $('pad').querySelectorAll('button').forEach(b => b.onclick = () => padKey(b.dataset.k));
+}
+function padKey(k) {
+  $('pinErr').textContent = '';
+  if (k === '清除') pinBuf = '';
+  else if (k === '確定') return submitPin();
+  else if (pinBuf.length < 6) pinBuf += k;
+  renderPin();
+}
+document.addEventListener('keydown', e => {
+  if ($('pinCard').classList.contains('hidden') || $('vLogin').classList.contains('hidden') || document.querySelector('.mask')) return;
+  if (/^\d$/.test(e.key)) padKey(e.key);
+  else if (e.key === 'Backspace') { pinBuf = pinBuf.slice(0, -1); renderPin(); }
+  else if (e.key === 'Enter') submitPin();
+});
+async function submitPin() {
+  if (pinBuf.length < 4) { $('pinErr').textContent = 'PIN 至少 4 位數'; return; }
+  try {
+    let r;
+    if (loginNew) {
+      if (!pinFirst) { pinFirst = pinBuf; pinBuf = ''; renderPin(); return; }
+      if (pinFirst !== pinBuf) { pinFirst = ''; pinBuf = ''; renderPin(); $('pinErr').textContent = '兩次輸入不一樣，請重新設定'; return; }
+      r = await api('setPin', { name: loginName, pin: pinBuf });
+      toast('PIN 設定完成', 'ok');
+    } else {
+      r = await api('login', { name: loginName, pin: pinBuf });
+    }
+    S.token = r.token; S.name = r.name; S.role = r.role;
+    store.set('vt_token', r.token);
+    startApp();
+  } catch (e) {
+    pinBuf = ''; renderPin(); $('pinErr').textContent = e.message;
+    if (e.code === 'NOPIN') { loginNew = true; pinFirst = ''; renderPin(); }
+  }
+}
+function logout(expired) {
+  if (!expired && S.token) api('logout', {}, true).catch(() => {});
+  S.token = ''; store.del('vt_token'); clearInterval(S.timer);
+  if (expired) toast('登入已逾時，請重新登入', 'bad');
+  showLogin();
+}
+async function openChangePin() {
+  const r = await modal('變更 PIN',
+    `<label>原 PIN</label><input type="password" inputmode="numeric" maxlength="6" data-k="o">
+     <label>新 PIN（4～6 位數字）</label><input type="password" inputmode="numeric" maxlength="6" data-k="n">
+     <label>再輸入一次新 PIN</label><input type="password" inputmode="numeric" maxlength="6" data-k="n2">`,
+    [{ text: '取消', cls: 'sec' }, { text: '確定變更', value: 1, check: v => v.n !== v.n2 ? '兩次新 PIN 不一樣' : (!/^\d{4,6}$/.test(v.n) ? 'PIN 需為 4～6 位數字' : '') }]);
+  if (!r) return;
+  try { await api('changePin', { oldPin: r.o, newPin: r.n }); toast('PIN 已變更', 'ok'); } catch (e) { toast(e.message, 'bad'); }
+}
+
+/* ---------------- 主程式 ---------------- */
+async function startApp() {
+  try {
+    const d = await api('init');
+    Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: d.slot });
+  } catch (e) { if (e.code !== 'AUTH') toast(e.message, 'bad'); return; }
+  $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
+  $('meName').textContent = S.name; $('meRole').textContent = S.role === '管理者' ? '管理者' : '';
+  $('tabAdmin').classList.toggle('hidden', S.role !== '管理者');
+  $('todayLbl').textContent = '今天 ' + fmtDate(S.today);
+  if (!S.date || S.date < S.today) S.date = S.today;
+  if (!S.schedDate) S.schedDate = S.today;
+  $('dateInput').min = S.today; $('dateInput').value = S.date;
+  $('schedDate').value = S.schedDate;
+  $('histMonth').value = S.today.slice(0, 7);
+  $('allFrom').value = addDays(S.today, -7); $('allTo').value = addDays(S.today, 30);
+  renderBookForm();
+  await loadDay();
+  showTab(S.tab);
+  clearInterval(S.timer);
+  S.timer = setInterval(autoSync, REFRESH_MS);
+}
+async function autoSync() {
+  if (document.hidden || document.querySelector('.mask')) return;
+  if (S.tab === 'book') loadDay(true);
+  else if (S.tab === 'sched') loadSched(true);
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && S.token) autoSync(); });
+
+function showTab(tab) {
+  S.tab = tab;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  ['book', 'sched', 'mine', 'hist', 'admin'].forEach(t => $('p' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab));
+  if (tab === 'book') loadDay(true);
+  if (tab === 'sched') loadSched();
+  if (tab === 'mine') loadMine();
+  if (tab === 'hist') { fillCarSelect(); loadHist(); }
+  if (tab === 'admin') showAdmin(S.adminTab || 'users');
+  window.scrollTo(0, 0);
+}
+document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+/* ---------------- 登記用車 ---------------- */
+function renderBookForm() {
+  $('typeChips').innerHTML = ['汽車', '機車'].map(t =>
+    `<button class="chip ${S.type === t ? 'on' : ''}" data-t="${t}">${t === '汽車' ? '🚗 汽車' : '🛵 機車'}</button>`).join('');
+  $('typeChips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    S.type = b.dataset.t; S.carId = ''; resetSel(); renderBookForm(); renderSlots();
+  });
+
+  const cars = S.cars.filter(c => c.type === S.type && c.status !== '停用');
+  $('carList').innerHTML = cars.length ? cars.map(c => {
+    const u = S.inUse[c.id];
+    let st = c.status === '維修' ? '<span class="tag bad">維修中</span>'
+      : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在場</span>';
+    return `<button class="car ${S.carId === c.id ? 'on' : ''}" data-id="${c.id}" ${c.status !== '可用' ? 'disabled' : ''}>
+      <div class="t">${esc(c.type)}</div><div class="p">${esc(c.plate)}</div><div class="b">${esc(c.brand)}</div><div class="s">${st}</div></button>`;
+  }).join('') : `<div class="empty">還沒有${S.type}資料${S.role === '管理者' ? '，請到「管理後台 → 車輛管理」新增' : '，請洽管理者'}</div>`;
+  $('carList').querySelectorAll('.car').forEach(b => b.onclick = () => { S.carId = b.dataset.id; resetSel(); renderBookForm(); renderSlots(); });
+
+  const ds = [0, 1, 2].map(n => addDays(S.today, n));
+  $('dateChips').innerHTML = ds.map((d, i) =>
+    `<button class="chip ${S.date === d ? 'on' : ''}" data-d="${d}">${['今天', '明天', '後天'][i]} ${+d.slice(5, 7)}/${+d.slice(8)}</button>`).join('');
+  $('dateChips').querySelectorAll('button').forEach(b => b.onclick = () => setDate(b.dataset.d));
+
+  $('presetChips').innerHTML = [['上午', '08:00', '12:00'], ['下午', '13:00', '17:00'], ['整天', '08:00', '17:00']]
+    .map(p => `<button class="chip" data-a="${p[1]}" data-b="${p[2]}">${p[0]} ${p[1]}–${p[2]}</button>`).join('');
+  $('presetChips').querySelectorAll('button').forEach(b => b.onclick = () => preset(b.dataset.a, b.dataset.b));
+
+  $('purposeChips').innerHTML = PURPOSES.map(p => `<button class="chip" data-p="${p}">${p}</button>`).join('');
+  $('purposeChips').querySelectorAll('button').forEach(b => b.onclick = () => {
+    const i = $('purpose'); i.value = b.dataset.p + (i.value && !PURPOSES.includes(i.value) ? '｜' + i.value : '｜'); i.focus(); renderSummary();
+  });
+  renderSummary();
+}
+$('dateInput').onchange = e => { if (e.target.value) setDate(e.target.value < S.today ? S.today : e.target.value); };
+$('purpose').oninput = renderSummary;
+
+function setDate(d) { S.date = d; $('dateInput').value = d; resetSel(); renderBookForm(); loadDay(); }
+function resetSel() { S.selA = -1; S.selB = -1; S.pickStage = 0; }
+
+async function loadDay(quiet) {
+  if (!S.token) return;
+  try {
+    const d = await api('day', { date: S.date }, quiet);
+    S.dayBookings = d.bookings; S.inUse = d.inUse; S.cars = d.cars; S.today = d.today; S.now = d.now;
+    // 若已選時段被別人搶先登記，清掉選取
+    if (S.selA >= 0 && rangeBusy(S.selA, S.selB)) { resetSel(); toast('你選的時段剛剛被別人登記了，請重新選擇', 'bad'); }
+    renderBookForm(); renderSlots();
+    $('syncLbl').textContent = '已與 Google 試算表同步 ' + S.now;
+  } catch (e) { if (!quiet) toast(e.message, 'bad'); }
+}
+
+function cells() {
+  const out = []; const st = toMin(S.slot.start), en = toMin(S.slot.end), step = S.slot.minutes;
+  for (let m = st; m < en; m += step) out.push(toT(m));
+  return out;
+}
+function cellBooking(t) {
+  const end = toT(toMin(t) + S.slot.minutes);
+  return S.dayBookings.find(b => b.carId === S.carId && (b.status === '已預約' || b.status === '使用中') && b.start < end && t < b.end);
+}
+function cellPast(t) { return S.date === S.today && toT(toMin(t) + S.slot.minutes) <= S.now; }
+function rangeBusy(a, b) { const cs = cells(); for (let i = a; i <= b; i++) if (cellBooking(cs[i]) || cellPast(cs[i])) return true; return false; }
+
+function renderSlots() {
+  if (!S.carId) { $('slotWrap').innerHTML = '<div class="empty">請先選擇車輛</div>'; renderSummary(); return; }
+  const cs = cells();
+  const lo = Math.min(S.selA, S.selB), hi = Math.max(S.selA, S.selB);
+  $('slotWrap').innerHTML = '<div class="slots">' + cs.map((t, i) => {
+    const b = cellBooking(t), past = cellPast(t);
+    const sel = S.selA >= 0 && i >= lo && i <= hi;
+    const cls = b ? 'busy' : past ? 'past' : sel ? 'sel' + (i === lo || i === hi ? ' edge' : '') : '';
+    const sub = b ? esc(b.name) : sel && i === lo ? '開始' : sel && i === hi ? '結束' : '';
+    return `<button class="slot ${cls}" data-i="${i}" ${b || past ? 'disabled' : ''}>${t}<small>${sub || '&nbsp;'}</small></button>`;
+  }).join('') + '</div>';
+  $('slotWrap').querySelectorAll('.slot').forEach(b => b.onclick = () => clickSlot(+b.dataset.i));
+  renderSummary();
+}
+function clickSlot(i) {
+  if (S.pickStage === 1) {
+    const a = Math.min(S.selA, i), b = Math.max(S.selA, i);
+    if (rangeBusy(a, b)) { toast('中間有別人已登記的時段，請分開登記或改選', 'bad'); S.selA = i; S.selB = i; S.pickStage = 1; }
+    else { S.selA = a; S.selB = b; S.pickStage = 2; }
+  } else { S.selA = i; S.selB = i; S.pickStage = 1; }
+  renderSlots();
+}
+function preset(a, b) {
+  if (!S.carId) { toast('請先選擇車輛', 'bad'); return; }
+  const cs = cells(); let ia = cs.indexOf(a), ib = cs.indexOf(toT(toMin(b) - S.slot.minutes));
+  if (ia < 0 || ib < 0) return;
+  while (ia <= ib && cellPast(cs[ia])) ia++;
+  if (ia > ib) { toast('這個時段已經過去了', 'bad'); return; }
+  if (rangeBusy(ia, ib)) { toast('這段時間已有人登記，請手動點選空檔', 'bad'); return; }
+  S.selA = ia; S.selB = ib; S.pickStage = 2; renderSlots();
+}
+function selRange() {
+  if (S.selA < 0) return null;
+  const cs = cells(), lo = Math.min(S.selA, S.selB), hi = Math.max(S.selA, S.selB);
+  return { start: cs[lo], end: toT(toMin(cs[hi]) + S.slot.minutes) };
+}
+function renderSummary() {
+  const car = S.cars.find(c => c.id === S.carId), r = selRange(), p = $('purpose').value.trim();
+  $('summary').innerHTML =
+    `人員：<b>${esc(S.name)}</b><br>車輛：<b>${car ? esc(car.type + '｜' + carLabel(car)) : '—'}</b><br>` +
+    `日期：<b>${S.date ? fmtDate(S.date) : '—'}</b><br>時段：<b>${r ? r.start + ' ～ ' + r.end : '—'}</b>` +
+    (r && S.pickStage === 1 ? ' <span class="hint">（可再點一格作為結束時段）</span>' : '') +
+    `<br>事由：<b>${p ? esc(p) : '—'}</b>`;
+  $('btnBook').disabled = !(car && r && p);
+}
+async function confirmBook() {
+  const car = S.cars.find(c => c.id === S.carId), r = selRange(), p = $('purpose').value.trim();
+  if (!car || !r || !p) return;
+  const ok = await modal('確認登記',
+    `<div class="summary">${esc(car.type)}｜<b>${esc(carLabel(car))}</b><br>${fmtDate(S.date)} <b>${r.start} ～ ${r.end}</b><br>事由：${esc(p)}</div>`,
+    [{ text: '再改一下', cls: 'sec' }, { text: '確定登記', value: 1 }]);
+  if (!ok) return;
+  try {
+    await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: p });
+    toast(`登記完成：${carLabel(car)} ${r.start}～${r.end}`, 'ok');
+    resetSel(); $('purpose').value = '';
+    await loadDay();
+  } catch (e) {
+    toast(e.message, 'bad');
+    if (e.code === 'CLASH') { resetSel(); loadDay(); }
+  }
+}
+
+/* ---------------- 車輛時程 ---------------- */
+function renderSchedDates() {
+  const ds = [-1, 0, 1, 2, 3].map(n => addDays(S.today, n));
+  $('schedDateChips').innerHTML = ds.map(d =>
+    `<button class="chip ${S.schedDate === d ? 'on' : ''}" data-d="${d}">${d === S.today ? '今天' : fmtDate(d)}</button>`).join('');
+  $('schedDateChips').querySelectorAll('button').forEach(b => b.onclick = () => { S.schedDate = b.dataset.d; $('schedDate').value = S.schedDate; loadSched(); });
+}
+$('schedDate').onchange = e => { if (e.target.value) { S.schedDate = e.target.value; loadSched(); } };
+async function loadSched(quiet) {
+  renderSchedDates();
+  try {
+    const d = await api('day', { date: S.schedDate }, quiet);
+    S.inUse = d.inUse; S.cars = d.cars; S.now = d.now; S.today = d.today;
+    const st = toMin(S.slot.start), en = toMin(S.slot.end), span = en - st;
+    const cars = S.cars.filter(c => c.status !== '停用');
+    if (!cars.length) { $('schedBody').innerHTML = '<div class="empty">尚未建立車輛</div>'; return; }
+    let html = '';
+    cars.forEach(c => {
+      const bs = d.bookings.filter(b => b.carId === c.id).sort((a, b) => a.start.localeCompare(b.start));
+      const u = S.inUse[c.id];
+      const st8 = c.status === '維修' ? '<span class="tag bad">維修中</span>' : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在場</span>';
+      html += `<div class="tl"><div class="hd"><b>${c.type === '汽車' ? '🚗' : '🛵'} ${esc(carLabel(c))}</b>${st8}</div><div class="bar">`;
+      bs.forEach(b => {
+        const l = (toMin(b.start) - st) / span * 100, w = (toMin(b.end) - toMin(b.start)) / span * 100;
+        const cls = b.status === '使用中' ? 'use' : b.status === '已還車' ? 'done' : '';
+        html += `<div class="seg ${cls}" style="left:${l}%;width:${w}%" title="${esc(b.name)} ${b.start}-${b.end}">${esc(b.name)}</div>`;
+      });
+      if (S.schedDate === S.today) { const nm = toMin(S.now); if (nm >= st && nm <= en) html += `<div class="now" style="left:${(nm - st) / span * 100}%"></div>`; }
+      html += `</div><div class="ticks">${[0, 1, 2, 3, 4].map(k => `<span>${toT(st + Math.round(span * k / 4 / 60) * 60)}</span>`).join('')}</div>`;
+      html += bs.length ? '<ul>' + bs.map(b => `<li>${b.start}～${b.end}　${esc(b.name)}　${esc(b.purpose)} ${statusTag(b.status)}</li>`).join('') + '</ul>'
+        : '<div class="hint">這天沒有人登記</div>';
+      html += '</div>';
+    });
+    $('schedBody').innerHTML = html + `<div class="sync">已同步 ${S.now}・每 30 秒自動更新</div>`;
+  } catch (e) { if (!quiet) toast(e.message, 'bad'); }
+}
+
+/* ---------------- 我的登記 ---------------- */
+async function loadMine() {
+  $('mineList').innerHTML = '<div class="empty">載入中…</div>';
+  try {
+    const list = await api('myList');
+    $('mineList').innerHTML = list.length ? list.map(b => itemHtml(b, true)).join('') : '<div class="empty">最近沒有登記紀錄</div>';
+    bindItemActs($('mineList'), loadMine);
+  } catch (e) { $('mineList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+}
+function itemHtml(b, mine) {
+  let acts = '';
+  if (b.status === '已預約' && (b.date === S.today || S.role === '管理者')) acts += `<button class="btn ok sm" data-act="pickup" data-id="${b.id}">取車（出）</button>`;
+  if (b.status === '已預約') acts += `<button class="btn sec sm" data-act="cancel" data-id="${b.id}">取消登記</button>`;
+  if (b.status === '使用中') acts += `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">還車（入）</button>`;
+  const km = b.outKm || b.inKm ? `<br>里程：${esc(b.outKm || '—')} → ${esc(b.inKm || '—')}${b.outKm && b.inKm ? `（${b.inKm - b.outKm} km）` : ''}` : '';
+  return `<div class="item"><div class="top"><div class="when">${fmtDate(b.date)} ${b.start}～${b.end}</div>${statusTag(b.status)}</div>
+    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}<br>事由：${esc(b.purpose)}
+    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${km}${b.note ? `<br>備註：${esc(b.note)}` : ''}</div>
+    ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+function bindItemActs(root, reload) {
+  root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAct(b.dataset.act, b.dataset.id, reload));
+}
+async function doAct(act, id, reload) {
+  let payload = { id };
+  if (act === 'pickup') {
+    const r = await modal('取車（出）', `<label>目前里程（選填，公里）</label><input type="number" inputmode="numeric" data-k="mileage" placeholder="例：35210">`,
+      [{ text: '取消', cls: 'sec' }, { text: '確認取車', value: 1, cls: 'ok' }]);
+    if (!r) return; payload.mileage = r.mileage;
+  } else if (act === 'giveBack') {
+    const r = await modal('還車（入）', `<label>還車里程（選填，公里）</label><input type="number" inputmode="numeric" data-k="mileage">
+      <label>備註（加油、車況、停放位置等）</label><input type="text" data-k="note" maxlength="60" placeholder="例：已加滿油，停公司 B1">`,
+      [{ text: '取消', cls: 'sec' }, { text: '確認還車', value: 1, cls: 'warn' }]);
+    if (!r) return; payload.mileage = r.mileage; payload.note = r.note;
+  } else if (act === 'cancel') {
+    const r = await modal('取消登記', '確定要取消這筆登記嗎？時段會釋出給其他人。', [{ text: '不要', cls: 'sec' }, { text: '確定取消', value: 1, cls: 'bad' }]);
+    if (!r) return;
+  }
+  try {
+    await api(act, payload);
+    toast({ pickup: '已取車，記得用完要按還車', giveBack: '已還車，謝謝！', cancel: '已取消' }[act], 'ok');
+    reload();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+
+/* ---------------- 進出歷程 ---------------- */
+function fillCarSelect() {
+  const v = $('histCar').value;
+  $('histCar').innerHTML = '<option value="">全部車輛</option>' + S.cars.map(c => `<option value="${c.id}">${esc(c.type + '｜' + carLabel(c))}</option>`).join('');
+  $('histCar').value = v;
+}
+async function loadHist() {
+  $('histBody').innerHTML = '<tr><td colspan="7" class="empty">載入中…</td></tr>';
+  try {
+    const rows = await api('history', { month: $('histMonth').value, carId: $('histCar').value });
+    const tagOf = a => a.indexOf('取車') === 0 ? 'warn' : a.indexOf('還車') === 0 ? 'ok' : a === '取消' ? 'mute' : 'info';
+    $('histBody').innerHTML = rows.length ? rows.map(r => `<tr><td style="white-space:nowrap">${esc(r.time.slice(5))}</td><td>${esc(r.name)}</td>
+      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(r.km)}</td><td>${esc(r.note)}</td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">這個月沒有紀錄</td></tr>';
+  } catch (e) { $('histBody').innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`; }
+}
+
+/* ---------------- 管理後台 ---------------- */
+document.querySelectorAll('#adminNav button').forEach(b => b.onclick = () => showAdmin(b.dataset.a));
+function showAdmin(a) {
+  S.adminTab = a;
+  document.querySelectorAll('#adminNav button').forEach(b => b.classList.toggle('on', b.dataset.a === a));
+  $('aUsers').classList.toggle('hidden', a !== 'users'); $('aCars').classList.toggle('hidden', a !== 'cars'); $('aAll').classList.toggle('hidden', a !== 'all');
+  if (a === 'users') loadUsers(); if (a === 'cars') loadCars(); if (a === 'all') loadAll();
+}
+async function loadUsers() {
+  try {
+    const us = await api('adminUsers');
+    $('userBody').innerHTML = us.map(u => `<tr><td><b>${esc(u.name)}</b></td>
+      <td>${u.role === '管理者' ? '<span class="tag info">管理者</span>' : '一般'}</td>
+      <td>${u.status === '啟用' ? '<span class="tag ok">啟用</span>' : '<span class="tag mute">停用</span>'}</td>
+      <td>${u.hasPin ? '已設定' : '<span class="tag warn">待設定</span>'}</td><td style="white-space:nowrap">${esc(u.lastLogin || '—')}</td>
+      <td style="white-space:nowrap">
+        <button class="btn sec sm" data-u="${esc(u.name)}" data-op="role">${u.role === '管理者' ? '改為一般' : '設為管理者'}</button>
+        <button class="btn sec sm" data-u="${esc(u.name)}" data-op="reset">重設PIN</button>
+        <button class="btn ${u.status === '啟用' ? 'bad' : 'ok'} sm" data-u="${esc(u.name)}" data-op="status">${u.status === '啟用' ? '停用' : '啟用'}</button>
+      </td></tr>`).join('');
+    $('userBody').querySelectorAll('[data-op]').forEach(b => b.onclick = () => userOp(b.dataset.u, b.dataset.op, us.find(x => x.name === b.dataset.u)));
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function userOp(name, op, u) {
+  try {
+    if (op === 'reset') {
+      if (!await modal('重設 PIN', `確定要重設「${esc(name)}」的 PIN？對方下次登入時需重新設定。`, [{ text: '取消', cls: 'sec' }, { text: '重設', value: 1, cls: 'bad' }])) return;
+      await api('resetPin', { name });
+    } else if (op === 'role') await api('updateUser', { name, role: u.role === '管理者' ? '一般' : '管理者' });
+    else await api('updateUser', { name, status: u.status === '啟用' ? '停用' : '啟用' });
+    toast('已更新', 'ok'); loadUsers();
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function addUser() {
+  const name = $('newUser').value.trim(); if (!name) return toast('請輸入姓名', 'bad');
+  try { await api('addUser', { name, role: $('newRole').value }); $('newUser').value = ''; toast(`已新增「${name}」`, 'ok'); loadUsers(); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+async function loadCars() {
+  try {
+    const d = await api('day', { date: S.today }); S.cars = d.cars; S.inUse = d.inUse;
+    $('carBody').innerHTML = S.cars.length ? S.cars.map(c => `<tr><td>${esc(c.id)}</td><td>${esc(c.type)}</td><td>${esc(c.brand)}</td><td><b>${esc(c.plate)}</b></td>
+      <td><select data-c="${c.id}" class="carSt">${['可用', '維修', '停用'].map(s => `<option ${c.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></td>
+      <td>${esc(c.note)}</td><td><button class="btn sec sm" data-edit="${c.id}">編輯</button></td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">尚未新增車輛</td></tr>';
+    $('carBody').querySelectorAll('.carSt').forEach(s => s.onchange = async () => {
+      try { await api('updateCar', { carId: s.dataset.c, status: s.value }); toast('車輛狀態已更新', 'ok'); } catch (e) { toast(e.message, 'bad'); loadCars(); }
+    });
+    $('carBody').querySelectorAll('[data-edit]').forEach(b => b.onclick = () => editCar(S.cars.find(c => c.id === b.dataset.edit)));
+  } catch (e) { toast(e.message, 'bad'); }
+}
+async function editCar(c) {
+  const r = await modal('編輯車輛 ' + c.id,
+    `<label>廠牌車款</label><input type="text" data-k="brand" value="${esc(c.brand)}">
+     <label>車號</label><input type="text" data-k="plate" value="${esc(c.plate)}">
+     <label>備註（保養、保險到期等）</label><input type="text" data-k="note" value="${esc(c.note)}">`,
+    [{ text: '取消', cls: 'sec' }, { text: '儲存', value: 1 }]);
+  if (!r) return;
+  try { await api('updateCar', { carId: c.id, brand: r.brand, plate: r.plate, note: r.note }); toast('已儲存', 'ok'); loadCars(); } catch (e) { toast(e.message, 'bad'); }
+}
+async function addCar() {
+  const brand = $('newCarBrand').value.trim(), plate = $('newCarPlate').value.trim();
+  if (!brand || !plate) return toast('請輸入廠牌與車號', 'bad');
+  try { await api('addCar', { type: $('newCarType').value, brand, plate }); $('newCarBrand').value = ''; $('newCarPlate').value = ''; toast('已新增車輛', 'ok'); loadCars(); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+async function loadAll() {
+  $('allBody').innerHTML = '<tr><td colspan="8" class="empty">載入中…</td></tr>';
+  try {
+    const list = await api('allBookings', { from: $('allFrom').value, to: $('allTo').value });
+    $('allBody').innerHTML = list.length ? list.map(b => {
+      let acts = '';
+      if (b.status === '已預約') acts = `<button class="btn sec sm" data-act="cancel" data-id="${b.id}">取消</button>`;
+      if (b.status === '使用中') acts = `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">代為還車</button>`;
+      return `<tr><td style="white-space:nowrap">${fmtDate(b.date)}</td><td style="white-space:nowrap">${b.start}～${b.end}</td><td>${esc(b.name)}</td>
+        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(b.purpose)}</td><td>${statusTag(b.status)}</td>
+        <td>${esc(b.outKm || '')}${b.inKm ? '→' + esc(b.inKm) : ''}</td><td>${acts}</td></tr>`;
+    }).join('') : '<tr><td colspan="8" class="empty">這段期間沒有登記</td></tr>';
+    bindItemActs($('allBody'), loadAll);
+  } catch (e) { $('allBody').innerHTML = `<tr><td colspan="8" class="err">${esc(e.message)}</td></tr>`; }
+}
+
+/* ---------------- 啟動 ---------------- */
+(function boot() {
+  if (!/^https:\/\/script\.google\.com\//.test(API_URL)) { $('vSetup').classList.remove('hidden'); return; }
+  S.token = store.get('vt_token');
+  if (S.token) startApp().then(() => { if ($('vApp').classList.contains('hidden')) showLogin(); });
+  else showLogin();
+})();
+</script>
+</body>
+</html>
