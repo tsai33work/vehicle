@@ -196,6 +196,10 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
         <div class="legend"><span class="l1">可登記</span><span class="l2">已被登記</span><span class="l3">你選的時段</span></div>
       </div>
       <div class="card">
+        <div class="step"><i>5</i>預計前往地點</div>
+        <input type="text" id="place" style="width:100%" maxlength="60" placeholder="例：三重○○工地、新北市政府">
+      </div>
+      <div class="card">
         <div class="summary" id="summary"></div>
         <button class="btn big" id="btnBook" disabled onclick="confirmBook()">確認登記</button>
         <div class="sync" id="syncLbl" style="margin-top:8px"></div>
@@ -263,7 +267,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <input type="date" id="allFrom"> ～ <input type="date" id="allTo">
           <button class="btn sm" onclick="loadAll()">查詢</button>
         </div>
-        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>狀態</th><th>里程</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
+        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>地點</th><th>狀態</th><th>里程</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
       </div>
     </div>
   </main>
@@ -285,7 +289,7 @@ const API_URL = 'https://script.google.com/macros/s/AKfycbzCUksoszHmDrDFJQcrHSaK
 
 // 只負責後台、不使用車輛的帳號：不顯示在人員名單，從登入頁下方「後台管理登入」進入
 const BACKEND_ONLY = ['松青'];
-const NO_PURPOSE = '—';   // 已取消「事由／目的地」欄位，後端仍需一個值
+const placeOf = b => (b.purpose && b.purpose !== '—') ? b.purpose : '';   // 地點存在試算表「事由」欄
 const REFRESH_MS = 30000;   // 自動同步間隔（30 秒）
 
 /* ---------------- 狀態 ---------------- */
@@ -523,6 +527,7 @@ function renderBookForm() {
 
   renderSummary();
 }
+$('place').oninput = renderSummary;
 $('dateInput').onchange = e => { if (e.target.value) setDate(e.target.value < S.today ? S.today : e.target.value); };
 
 function setDate(d) { S.date = d; $('dateInput').value = d; resetSel(); renderBookForm(); loadDay(); }
@@ -589,24 +594,25 @@ function selRange() {
   return { start: cs[lo], end: toT(toMin(cs[hi]) + S.slot.minutes) };
 }
 function renderSummary() {
-  const car = S.cars.find(c => c.id === S.carId), r = selRange();
+  const car = S.cars.find(c => c.id === S.carId), r = selRange(), pl = $('place').value.trim();
   $('summary').innerHTML =
     `人員：<b>${esc(S.name)}</b><br>車輛：<b>${car ? esc(car.type + '｜' + carLabel(car)) : '—'}</b><br>` +
     `日期：<b>${S.date ? fmtDate(S.date) : '—'}</b><br>時段：<b>${r ? r.start + ' ～ ' + r.end : '—'}</b>` +
-    (r && S.pickStage === 1 ? ' <span class="hint">（可再點一格作為結束時段）</span>' : '');
-  $('btnBook').disabled = !(car && r);
+    (r && S.pickStage === 1 ? ' <span class="hint">（可再點一格作為結束時段）</span>' : '') +
+    `<br>地點：<b>${pl ? esc(pl) : '—'}</b>`;
+  $('btnBook').disabled = !(car && r && pl);
 }
 async function confirmBook() {
-  const car = S.cars.find(c => c.id === S.carId), r = selRange();
-  if (!car || !r) return;
+  const car = S.cars.find(c => c.id === S.carId), r = selRange(), pl = $('place').value.trim();
+  if (!car || !r || !pl) return;
   const ok = await modal('確認登記',
-    `<div class="summary">${esc(car.type)}｜<b>${esc(carLabel(car))}</b><br>${fmtDate(S.date)} <b>${r.start} ～ ${r.end}</b></div>`,
+    `<div class="summary">${esc(car.type)}｜<b>${esc(carLabel(car))}</b><br>${fmtDate(S.date)} <b>${r.start} ～ ${r.end}</b><br>地點：${esc(pl)}</div>`,
     [{ text: '再改一下', cls: 'sec' }, { text: '確定登記', value: 1 }]);
   if (!ok) return;
   try {
-    await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: NO_PURPOSE });
+    await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: pl });
     toast(`登記完成：${carLabel(car)} ${r.start}～${r.end}`, 'ok');
-    resetSel();
+    resetSel(); $('place').value = '';
     await loadDay();
   } catch (e) {
     toast(e.message, 'bad');
@@ -644,7 +650,7 @@ async function loadSched(quiet) {
       });
       if (S.schedDate === S.today) { const nm = toMin(S.now); if (nm >= st && nm <= en) html += `<div class="now" style="left:${(nm - st) / span * 100}%"></div>`; }
       html += `</div><div class="ticks">${Array.from({ length: span / 60 + 1 }, (_, k) => `<span class="${k % 2 ? 'odd' : ''}" style="left:${k * 60 / span * 100}%">${toT(st + k * 60)}</span>`).join('')}</div>`;
-      html += bs.length ? '<ul>' + bs.map(b => `<li>${b.start}～${b.end}　${esc(b.name)} ${statusTag(b.status)}</li>`).join('') + '</ul>'
+      html += bs.length ? '<ul>' + bs.map(b => `<li>${b.start}～${b.end}　${esc(b.name)}${placeOf(b) ? '　→ ' + esc(placeOf(b)) : ''} ${statusTag(b.status)}</li>`).join('') + '</ul>'
         : '<div class="hint">這天沒有人登記</div>';
       html += '</div>';
     });
@@ -668,7 +674,7 @@ function itemHtml(b, mine) {
   if (b.status === '使用中') acts += `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">還車（入）</button>`;
   const km = b.outKm || b.inKm ? `<br>里程：${esc(b.outKm || '—')} → ${esc(b.inKm || '—')}${b.outKm && b.inKm ? `（${b.inKm - b.outKm} km）` : ''}` : '';
   return `<div class="item"><div class="top"><div class="when">${fmtDate(b.date)} ${b.start}～${b.end}</div>${statusTag(b.status)}</div>
-    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${km}${b.note ? `<br>備註：${esc(b.note)}` : ''}</div>
+    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}${placeOf(b) ? '<br>地點：' + esc(placeOf(b)) : ''}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${km}${b.note ? `<br>備註：${esc(b.note)}` : ''}</div>
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function bindItemActs(root, reload) {
@@ -788,7 +794,7 @@ async function loadAll() {
       if (b.status === '已預約') acts = `<button class="btn sec sm" data-act="cancel" data-id="${b.id}">取消</button>`;
       if (b.status === '使用中') acts = `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">代為還車</button>`;
       return `<tr><td style="white-space:nowrap">${fmtDate(b.date)}</td><td style="white-space:nowrap">${b.start}～${b.end}</td><td>${esc(b.name)}</td>
-        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${statusTag(b.status)}</td>
+        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(placeOf(b))}</td><td>${statusTag(b.status)}</td>
         <td>${esc(b.outKm || '')}${b.inKm ? '→' + esc(b.inKm) : ''}</td><td>${acts}</td></tr>`;
     }).join('') : '<tr><td colspan="8" class="empty">這段期間沒有登記</td></tr>';
     bindItemActs($('allBody'), loadAll);
