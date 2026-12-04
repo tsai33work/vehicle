@@ -296,7 +296,7 @@ const REFRESH_MS = 30000;   // 自動同步間隔（30 秒）
 /* ---------------- 狀態 ---------------- */
 const S = {
   token: '', name: '', role: '',
-  cars: [], inUse: {}, today: '', now: '', slot: { start: '07:00', end: '21:00', minutes: 60 },
+  cars: [], inUse: {}, today: '', now: '', slot: { start: '07:00', end: '21:00', minutes: 30 },
   type: '汽車', carId: '', date: '', dayBookings: [], selA: -1, selB: -1, pickStage: 0,
   schedDate: '', tab: 'book', timer: null
 };
@@ -488,7 +488,7 @@ async function openChangePin() {
 async function startApp() {
   try {
     const d = await api('init');
-    Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: Object.assign({}, d.slot, { minutes: 60 }) });
+    Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: Object.assign({}, d.slot, { minutes: 30 }) });
   } catch (e) { if (e.code !== 'AUTH') toast(e.message, 'bad'); return; }
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('meName').textContent = S.name; $('meRole').textContent = S.role === '管理者' ? '管理者' : '';
