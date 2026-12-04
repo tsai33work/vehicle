@@ -162,7 +162,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
 <section id="vApp" class="hidden">
   <header>
     <h1>松青營造 車輛登記<small id="todayLbl"></small></h1>
-    <div class="who"><b id="meName"></b><span id="meRole"></span><a onclick="openChangePin()">改PIN</a><a onclick="logout()">登出</a></div>
+    <div class="who"><b id="meName"></b><span id="meRole"></span><a onclick="openChangePin()">改PIN</a><a onclick="confirmLogout()">登出</a></div>
   </header>
   <nav id="tabs">
     <button data-tab="book" class="on">登記用車</button>
@@ -309,7 +309,29 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&a
 
 /* ---------------- API ---------------- */
 let pending = 0;
-async function api(action, payload = {}, quiet) {
+/* 記住裝置：登入成功後，這台裝置會記住姓名與 PIN（同倉儲系統做法），
+   登入憑證過期時自動重新登入；只有新裝置、登出、PIN 被重設時才需要再輸入 PIN */
+const device = {
+  get() { const n = store.get('vt_name'), p = store.get('vt_pin'); return n && p ? { name: n, pin: p } : null; },
+  set(n, p) { store.set('vt_name', n); store.set('vt_pin', p); },
+  clear() { store.del('vt_name'); store.del('vt_pin'); store.del('vt_token'); }
+};
+let relogging = null;
+async function silentLogin() {
+  const d = device.get(); if (!d) return false;
+  if (!relogging) relogging = (async () => {
+    try {
+      const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'login', name: d.name, pin: d.pin }) });
+      const j = await res.json();
+      if (!j.ok) { device.clear(); return false; }
+      S.token = j.data.token; S.name = j.data.name; S.role = j.data.role; store.set('vt_token', S.token);
+      return true;
+    } catch (e) { return false; } finally { setTimeout(() => relogging = null, 0); }
+  })();
+  return relogging;
+}
+async function api(action, payload = {}, quiet, retried) {
   if (!quiet) { pending++; $('loading').classList.add('on'); }
   try {
     const res = await fetch(API_URL, {
@@ -320,7 +342,10 @@ async function api(action, payload = {}, quiet) {
     const j = await res.json();
     if (!j.ok) {
       const e = new Error(j.error || '發生錯誤'); e.code = j.code;
-      if (j.code === 'AUTH') { logout(true); }
+      if (j.code === 'AUTH') {
+        if (!retried && await silentLogin()) return api(action, payload, quiet, true);
+        logout(true);
+      }
       throw e;
     }
     return j.data;
@@ -430,7 +455,7 @@ async function submitPin() {
       r = await api('login', { name: loginName, pin: pinBuf });
     }
     S.token = r.token; S.name = r.name; S.role = r.role;
-    store.set('vt_token', r.token);
+    store.set('vt_token', r.token); device.set(r.name, pinBuf);
     startApp();
   } catch (e) {
     pinBuf = ''; renderPin(); $('pinErr').textContent = e.message;
@@ -439,9 +464,14 @@ async function submitPin() {
 }
 function logout(expired) {
   if (!expired && S.token) api('logout', {}, true).catch(() => {});
-  S.token = ''; S.tab = 'book'; store.del('vt_token'); clearInterval(S.timer);
-  if (expired) toast('登入已逾時，請重新登入', 'bad');
+  S.token = ''; S.tab = 'book'; device.clear(); clearInterval(S.timer);
+  if (expired) toast('請重新輸入 PIN 登入', 'bad');
   showLogin();
+}
+async function confirmLogout() {
+  const r = await modal('登出', '這台裝置會忘記你的登入，下次要重新點名字、輸入 PIN。<br>（公用電腦或換人使用時才需要登出）',
+    [{ text: '取消', cls: 'sec' }, { text: '確定登出', value: 1, cls: 'bad' }]);
+  if (r) logout();
 }
 async function openChangePin() {
   const r = await modal('變更 PIN',
@@ -450,7 +480,7 @@ async function openChangePin() {
      <label>再輸入一次新 PIN</label><input type="password" inputmode="numeric" maxlength="6" data-k="n2">`,
     [{ text: '取消', cls: 'sec' }, { text: '確定變更', value: 1, check: v => v.n !== v.n2 ? '兩次新 PIN 不一樣' : (!/^\d{4,6}$/.test(v.n) ? 'PIN 需為 4～6 位數字' : '') }]);
   if (!r) return;
-  try { await api('changePin', { oldPin: r.o, newPin: r.n }); toast('PIN 已變更', 'ok'); } catch (e) { toast(e.message, 'bad'); }
+  try { await api('changePin', { oldPin: r.o, newPin: r.n }); device.set(S.name, r.n); toast('PIN 已變更', 'ok'); } catch (e) { toast(e.message, 'bad'); }
 }
 
 /* ---------------- 主程式 ---------------- */
@@ -805,7 +835,7 @@ async function loadAll() {
 (function boot() {
   if (!/^https:\/\/script\.google\.com\//.test(API_URL)) { $('vSetup').classList.remove('hidden'); return; }
   S.token = store.get('vt_token');
-  if (S.token) startApp().then(() => { if ($('vApp').classList.contains('hidden')) showLogin(); });
+  if (S.token || device.get()) startApp().then(() => { if ($('vApp').classList.contains('hidden')) showLogin(); });
   else showLogin();
 })();
 </script>
