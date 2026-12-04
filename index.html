@@ -86,11 +86,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 .tl{margin-bottom:16px}
 .tl .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .tl .hd b{font-size:16px}
-.bar{position:relative;height:30px;background:#eef2f6;border-radius:8px;overflow:hidden}
+.bar{position:relative;height:38px;background:#eef2f6;border-radius:8px;overflow:hidden}
+.bar .hr{position:absolute;top:0;bottom:0;width:1px;background:#dbe3ec}
 .bar .seg{position:absolute;top:0;bottom:0;background:#b5d4f0;color:#2c4a66;font-size:11px;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap;border-right:1px solid #fff}
+.bar .seg{flex-direction:column;line-height:1.15;padding:0 2px}.bar .seg b,.bar .seg i{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;font-style:normal}.bar .seg i{font-size:10px;opacity:.85}
 .bar .seg.use{background:#f5d39a}.bar .seg.done{background:#dde2e7;color:#7a8794}
 .bar .now{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--bad)}
-.ticks{display:flex;justify-content:space-between;font-size:11px;color:var(--muted);margin-top:2px}
+.ticks{position:relative;height:16px;font-size:11px;color:var(--muted);margin-top:3px}
+.ticks span{position:absolute;transform:translateX(-50%);white-space:nowrap}
+.ticks span:first-child{transform:none}.ticks span:last-child{transform:translateX(-100%)}
+@media(max-width:600px){.ticks span.odd{display:none}}
 .tl ul{margin:6px 0 0;padding-left:18px;font-size:14px;line-height:1.7}
 table{width:100%;border-collapse:collapse;font-size:14px}
 th,td{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
@@ -631,13 +636,14 @@ async function loadSched(quiet) {
       const u = S.inUse[c.id];
       const st8 = c.status === '維修' ? '<span class="tag bad">維修中</span>' : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在場</span>';
       html += `<div class="tl"><div class="hd"><b>${c.type === '汽車' ? '🚗' : '🛵'} ${esc(carLabel(c))}</b>${st8}</div><div class="bar">`;
+      for (let m = 60; m < span; m += 60) html += `<div class="hr" style="left:${m / span * 100}%"></div>`;
       bs.forEach(b => {
         const l = (toMin(b.start) - st) / span * 100, w = (toMin(b.end) - toMin(b.start)) / span * 100;
         const cls = b.status === '使用中' ? 'use' : b.status === '已還車' ? 'done' : '';
-        html += `<div class="seg ${cls}" style="left:${l}%;width:${w}%" title="${esc(b.name)} ${b.start}-${b.end}">${esc(b.name)}</div>`;
+        html += `<div class="seg ${cls}" style="left:${l}%;width:${w}%" title="${esc(b.name)} ${b.start}-${b.end}"><b>${esc(b.name)}</b><i>${b.start}–${b.end}</i></div>`;
       });
       if (S.schedDate === S.today) { const nm = toMin(S.now); if (nm >= st && nm <= en) html += `<div class="now" style="left:${(nm - st) / span * 100}%"></div>`; }
-      html += `</div><div class="ticks">${[0, 1, 2, 3, 4].map(k => `<span>${toT(st + Math.round(span * k / 4 / 60) * 60)}</span>`).join('')}</div>`;
+      html += `</div><div class="ticks">${Array.from({ length: span / 60 + 1 }, (_, k) => `<span class="${k % 2 ? 'odd' : ''}" style="left:${k * 60 / span * 100}%">${toT(st + k * 60)}</span>`).join('')}</div>`;
       html += bs.length ? '<ul>' + bs.map(b => `<li>${b.start}～${b.end}　${esc(b.name)} ${statusTag(b.status)}</li>`).join('') + '</ul>'
         : '<div class="hint">這天沒有人登記</div>';
       html += '</div>';
