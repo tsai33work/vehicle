@@ -231,7 +231,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <select id="histCar" class="grow"></select>
           <button class="btn sm" onclick="loadHist()">查詢</button>
         </div>
-        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>里程</th><th>說明</th></tr></thead>
+        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>地點</th><th>里程</th><th>備註</th></tr></thead>
         <tbody id="histBody"></tbody></table></div>
       </div>
     </div>
@@ -739,14 +739,16 @@ function fillCarSelect() {
   $('histCar').value = v;
 }
 async function loadHist() {
-  $('histBody').innerHTML = '<tr><td colspan="7" class="empty">載入中…</td></tr>';
+  $('histBody').innerHTML = '<tr><td colspan="8" class="empty">載入中…</td></tr>';
   try {
     const rows = await api('history', { month: $('histMonth').value, carId: $('histCar').value });
     const tagOf = a => a.indexOf('取車') === 0 ? 'warn' : a.indexOf('還車') === 0 ? 'ok' : a === '取消' ? 'mute' : 'info';
+    const place = {};   // 預約紀錄的「說明」就是地點，取車／還車列沿用同一筆登記的地點
+    rows.forEach(r => { if (r.act === '預約' && r.note && r.note !== '—') place[r.id] = r.note; });
     $('histBody').innerHTML = rows.length ? rows.map(r => `<tr><td style="white-space:nowrap">${esc(r.time.slice(5))}</td><td>${esc(r.name)}</td>
-      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(r.km)}</td><td>${esc(r.note)}</td></tr>`).join('')
-      : '<tr><td colspan="7" class="empty">這個月沒有紀錄</td></tr>';
-  } catch (e) { $('histBody').innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`; }
+      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(place[r.id] || '')}</td><td>${esc(r.km)}</td><td>${r.act === '預約' ? '' : esc(r.note)}</td></tr>`).join('')
+      : '<tr><td colspan="8" class="empty">這個月沒有紀錄</td></tr>';
+  } catch (e) { $('histBody').innerHTML = `<tr><td colspan="8" class="err">${esc(e.message)}</td></tr>`; }
 }
 
 /* ---------------- 管理後台 ---------------- */
