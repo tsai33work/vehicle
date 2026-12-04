@@ -82,7 +82,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 .item .top{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
 .item .when{font-weight:700;font-size:16px}
 .item .meta{font-size:14px;color:var(--muted);margin-top:4px;line-height:1.6}
-.item .acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.item .acts{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap}
+.item .acts .btn{flex:1;min-width:130px;padding:14px 12px;font-size:17px;border-radius:12px}
 .tl{margin-bottom:16px}
 .tl .hd{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:6px}
 .tl .hd b{font-size:16px}
@@ -231,7 +232,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <select id="histCar" class="grow"></select>
           <button class="btn sm" onclick="loadHist()">查詢</button>
         </div>
-        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>地點</th><th>里程</th><th>備註</th></tr></thead>
+        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>地點</th></tr></thead>
         <tbody id="histBody"></tbody></table></div>
       </div>
     </div>
@@ -267,7 +268,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <input type="date" id="allFrom"> ～ <input type="date" id="allTo">
           <button class="btn sm" onclick="loadAll()">查詢</button>
         </div>
-        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>地點</th><th>狀態</th><th>里程</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
+        <div class="tablewrap"><table><thead><tr><th>日期</th><th>時段</th><th>人員</th><th>車輛</th><th>地點</th><th>狀態</th><th>操作</th></tr></thead><tbody id="allBody"></tbody></table></div>
       </div>
     </div>
   </main>
@@ -699,12 +700,11 @@ async function loadMine() {
 }
 function itemHtml(b, mine) {
   let acts = '';
-  if (b.status === '已預約' && (b.date === S.today || S.role === '管理者')) acts += `<button class="btn ok sm" data-act="pickup" data-id="${b.id}">取車（出）</button>`;
-  if (b.status === '已預約') acts += `<button class="btn sec sm" data-act="cancel" data-id="${b.id}">取消登記</button>`;
-  if (b.status === '使用中') acts += `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">還車（入）</button>`;
-  const km = b.outKm || b.inKm ? `<br>里程：${esc(b.outKm || '—')} → ${esc(b.inKm || '—')}${b.outKm && b.inKm ? `（${b.inKm - b.outKm} km）` : ''}` : '';
+  if (b.status === '已預約' && (b.date === S.today || S.role === '管理者')) acts += `<button class="btn ok" data-act="pickup" data-id="${b.id}">取車（出）</button>`;
+  if (b.status === '已預約') acts += `<button class="btn bad" data-act="cancel" data-id="${b.id}">取消登記</button>`;
+  if (b.status === '使用中') acts += `<button class="btn warn" data-act="giveBack" data-id="${b.id}">還車（入）</button>`;
   return `<div class="item"><div class="top"><div class="when">${fmtDate(b.date)} ${b.start}～${b.end}</div>${statusTag(b.status)}</div>
-    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}${placeOf(b) ? '<br>地點：' + esc(placeOf(b)) : ''}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${km}${b.note ? `<br>備註：${esc(b.note)}` : ''}</div>
+    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}${placeOf(b) ? '<br>地點：' + esc(placeOf(b)) : ''}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}</div>
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function bindItemActs(root, reload) {
@@ -713,14 +713,11 @@ function bindItemActs(root, reload) {
 async function doAct(act, id, reload) {
   let payload = { id };
   if (act === 'pickup') {
-    const r = await modal('取車（出）', `<label>目前里程（選填，公里）</label><input type="number" inputmode="numeric" data-k="mileage" placeholder="例：35210">`,
-      [{ text: '取消', cls: 'sec' }, { text: '確認取車', value: 1, cls: 'ok' }]);
-    if (!r) return; payload.mileage = r.mileage;
+    const r = await modal('取車（出）', '確定現在要取車出發嗎？', [{ text: '還沒', cls: 'sec' }, { text: '確認取車', value: 1, cls: 'ok' }]);
+    if (!r) return;
   } else if (act === 'giveBack') {
-    const r = await modal('還車（入）', `<label>還車里程（選填，公里）</label><input type="number" inputmode="numeric" data-k="mileage">
-      <label>備註（加油、車況、停放位置等）</label><input type="text" data-k="note" maxlength="60" placeholder="例：已加滿油，停公司 B1">`,
-      [{ text: '取消', cls: 'sec' }, { text: '確認還車', value: 1, cls: 'warn' }]);
-    if (!r) return; payload.mileage = r.mileage; payload.note = r.note;
+    const r = await modal('還車（入）', '確定車子已經開回來了嗎？', [{ text: '還沒', cls: 'sec' }, { text: '確認還車', value: 1, cls: 'warn' }]);
+    if (!r) return;
   } else if (act === 'cancel') {
     const r = await modal('取消登記', '確定要取消這筆登記嗎？時段會釋出給其他人。', [{ text: '不要', cls: 'sec' }, { text: '確定取消', value: 1, cls: 'bad' }]);
     if (!r) return;
@@ -739,16 +736,16 @@ function fillCarSelect() {
   $('histCar').value = v;
 }
 async function loadHist() {
-  $('histBody').innerHTML = '<tr><td colspan="8" class="empty">載入中…</td></tr>';
+  $('histBody').innerHTML = '<tr><td colspan="6" class="empty">載入中…</td></tr>';
   try {
     const rows = await api('history', { month: $('histMonth').value, carId: $('histCar').value });
     const tagOf = a => a.indexOf('取車') === 0 ? 'warn' : a.indexOf('還車') === 0 ? 'ok' : a === '取消' ? 'mute' : 'info';
     const place = {};   // 預約紀錄的「說明」就是地點，取車／還車列沿用同一筆登記的地點
     rows.forEach(r => { if (r.act === '預約' && r.note && r.note !== '—') place[r.id] = r.note; });
     $('histBody').innerHTML = rows.length ? rows.map(r => `<tr><td style="white-space:nowrap">${esc(r.time.slice(5))}</td><td>${esc(r.name)}</td>
-      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(place[r.id] || '')}</td><td>${esc(r.km)}</td><td>${r.act === '預約' ? '' : esc(r.note)}</td></tr>`).join('')
-      : '<tr><td colspan="8" class="empty">這個月沒有紀錄</td></tr>';
-  } catch (e) { $('histBody').innerHTML = `<tr><td colspan="8" class="err">${esc(e.message)}</td></tr>`; }
+      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(place[r.id] || '')}</td></tr>`).join('')
+      : '<tr><td colspan="6" class="empty">這個月沒有紀錄</td></tr>';
+  } catch (e) { $('histBody').innerHTML = `<tr><td colspan="6" class="err">${esc(e.message)}</td></tr>`; }
 }
 
 /* ---------------- 管理後台 ---------------- */
@@ -818,19 +815,18 @@ async function addCar() {
   catch (e) { toast(e.message, 'bad'); }
 }
 async function loadAll() {
-  $('allBody').innerHTML = '<tr><td colspan="8" class="empty">載入中…</td></tr>';
+  $('allBody').innerHTML = '<tr><td colspan="7" class="empty">載入中…</td></tr>';
   try {
     const list = await api('allBookings', { from: $('allFrom').value, to: $('allTo').value });
     $('allBody').innerHTML = list.length ? list.map(b => {
       let acts = '';
-      if (b.status === '已預約') acts = `<button class="btn sec sm" data-act="cancel" data-id="${b.id}">取消</button>`;
-      if (b.status === '使用中') acts = `<button class="btn warn sm" data-act="giveBack" data-id="${b.id}">代為還車</button>`;
+      if (b.status === '已預約') acts = `<button class="btn bad" data-act="cancel" data-id="${b.id}">取消</button>`;
+      if (b.status === '使用中') acts = `<button class="btn warn" data-act="giveBack" data-id="${b.id}">代為還車</button>`;
       return `<tr><td style="white-space:nowrap">${fmtDate(b.date)}</td><td style="white-space:nowrap">${b.start}～${b.end}</td><td>${esc(b.name)}</td>
-        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(placeOf(b))}</td><td>${statusTag(b.status)}</td>
-        <td>${esc(b.outKm || '')}${b.inKm ? '→' + esc(b.inKm) : ''}</td><td>${acts}</td></tr>`;
-    }).join('') : '<tr><td colspan="8" class="empty">這段期間沒有登記</td></tr>';
+        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(placeOf(b))}</td><td>${statusTag(b.status)}</td><td>${acts}</td></tr>`;
+    }).join('') : '<tr><td colspan="7" class="empty">這段期間沒有登記</td></tr>';
     bindItemActs($('allBody'), loadAll);
-  } catch (e) { $('allBody').innerHTML = `<tr><td colspan="8" class="err">${esc(e.message)}</td></tr>`; }
+  } catch (e) { $('allBody').innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`; }
 }
 
 /* ---------------- 啟動 ---------------- */
