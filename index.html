@@ -73,6 +73,8 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 .btn.sec{background:#edf3f9;color:var(--ink)}
 .btn.ok{background:#5cb48a} .btn.bad{background:#e07a6e} .btn.warn{background:#e8a743}
 .btn.sm{padding:7px 12px;font-size:13px;border-radius:8px}
+.del{border:0;background:none;color:#c0392b;font-size:17px;font-weight:700;width:30px;height:30px;border-radius:8px;line-height:1}
+.del:hover{background:var(--badbg)}
 .ops{display:grid;grid-template-columns:96px 84px 64px;gap:6px}
 .ops .btn{width:100%;text-align:center;white-space:nowrap}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -251,7 +253,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <button class="btn" onclick="addUser()">新增人員</button>
         </div>
         <div class="hint" style="margin:-4px 0 10px">新增後，同仁第一次登入時自行設定 PIN。忘記 PIN 時按「重設PIN」，對方下次登入重新設定。</div>
-        <div class="tablewrap"><table><thead><tr><th>姓名</th><th>角色</th><th>狀態</th><th>PIN</th><th>最後登入</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table></div>
+        <div class="tablewrap"><table><thead><tr><th style="width:36px"></th><th>姓名</th><th>角色</th><th>狀態</th><th>PIN</th><th>最後登入</th><th>操作</th></tr></thead><tbody id="userBody"></tbody></table></div>
       </div>
       <div id="aCars" class="card hidden">
         <div class="row" style="margin-bottom:12px">
@@ -759,7 +761,7 @@ function showAdmin(a) {
 async function loadUsers() {
   try {
     const us = await api('adminUsers');
-    $('userBody').innerHTML = us.map(u => `<tr><td><b>${esc(u.name)}</b></td>
+    $('userBody').innerHTML = us.map(u => `<tr><td>${u.name === S.name ? '' : `<button class="del" title="刪除" data-u="${esc(u.name)}" data-op="del">✕</button>`}</td><td><b>${esc(u.name)}</b></td>
       <td>${u.role === '管理者' ? '<span class="tag info">管理者</span>' : '一般'}</td>
       <td>${u.status === '啟用' ? '<span class="tag ok">啟用</span>' : '<span class="tag mute">停用</span>'}</td>
       <td>${u.hasPin ? '已設定' : '<span class="tag warn">待設定</span>'}</td><td style="white-space:nowrap">${esc(u.lastLogin || '—')}</td>
@@ -773,7 +775,11 @@ async function loadUsers() {
 }
 async function userOp(name, op, u) {
   try {
-    if (op === 'reset') {
+    if (op === 'del') {
+      if (!await modal('刪除人員', `確定要把「${esc(name)}」從人員名單刪除嗎？<br>刪除後他就不能登入；過去的登記和使用歷程會保留。`, [{ text: '取消', cls: 'sec' }, { text: '刪除', value: 1, cls: 'bad' }])) return;
+      await api('deleteUser', { name });
+      toast(`已刪除「${name}」`, 'ok'); loadUsers(); return;
+    } else if (op === 'reset') {
       if (!await modal('重設 PIN', `確定要重設「${esc(name)}」的 PIN？對方下次登入時需重新設定。`, [{ text: '取消', cls: 'sec' }, { text: '重設', value: 1, cls: 'bad' }])) return;
       await api('resetPin', { name });
     } else if (op === 'role') await api('updateUser', { name, role: u.role === '管理者' ? '一般' : '管理者' });
