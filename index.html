@@ -76,6 +76,16 @@ input:focus,select:focus,textarea:focus{outline:none;border-color:var(--navy2)}
 .btn.sm{padding:7px 12px;font-size:13px;border-radius:8px}
 .del{border:0;background:none;color:#c0392b;font-size:17px;font-weight:700;width:30px;height:30px;border-radius:8px;line-height:1}
 .del:hover{background:var(--badbg)}
+.photos{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:6px}
+.ph{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;aspect-ratio:4/3;border:2px dashed #b9c9da;border-radius:12px;background:#f7fafd;color:var(--ink);font-weight:700;font-size:16px;cursor:pointer;overflow:hidden}
+.modal .ph{display:flex;margin:0;font-size:16px;color:var(--ink)}
+.ph input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ph.done{border-style:solid;border-color:#5cb48a}
+.ph .lb{position:relative;z-index:1;background:rgba(255,255,255,.85);border-radius:8px;padding:2px 10px}
+.ph.done .lb{position:absolute;left:6px;top:6px;font-size:13px}
+.ph small{font-weight:400;color:var(--muted);font-size:12px;margin-top:4px}
+.plink{color:var(--navy);text-decoration:none;font-weight:600}
 .ops{display:grid;grid-template-columns:96px 84px 64px;gap:6px}
 .ops .btn{width:100%;text-align:center;white-space:nowrap}
 .btn:disabled{opacity:.45;cursor:not-allowed}
@@ -235,7 +245,7 @@ th{color:var(--muted);font-weight:600;font-size:13px;background:#f7f9fb;position
           <select id="histCar" class="grow"></select>
           <button class="btn sm" onclick="loadHist()">查詢</button>
         </div>
-        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>地點</th></tr></thead>
+        <div class="tablewrap"><table><thead><tr><th>時間</th><th>人員</th><th>動作</th><th>車輛</th><th>登記時段</th><th>地點</th><th>照片</th></tr></thead>
         <tbody id="histBody"></tbody></table></div>
       </div>
     </div>
@@ -751,26 +761,75 @@ function itemHtml(b, mine) {
   if (b.status === '已預約') acts += `<button class="btn bad" data-act="cancel" data-id="${b.id}">取消登記</button>`;
   if (b.status === '使用中') acts += `<button class="btn warn" data-act="giveBack" data-id="${b.id}">還車（入）</button>`;
   return `<div class="item"><div class="top"><div class="when">${fmtDate(b.date)} ${b.start}～${b.end}</div>${statusTag(b.status)}</div>
-    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}${placeOf(b) ? '<br>地點：' + esc(placeOf(b)) : ''}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}</div>
+    <div class="meta">${esc(b.type)}｜${esc(b.brand)} <b>${esc(b.plate)}</b>${mine ? '' : '　' + esc(b.name)}${placeOf(b) ? '<br>地點：' + esc(placeOf(b)) : ''}    ${b.outTime ? `<br>取車：${esc(b.outTime)}` : ''}${b.inTime ? `　還車：${esc(b.inTime)}` : ''}${b.photo ? `<br><a class="plink" href="${esc(b.photo)}" target="_blank" rel="noopener">📷 查看照片</a>` : ''}</div>
     ${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 function bindItemActs(root, reload) {
   root.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAct(b.dataset.act, b.dataset.id, reload));
 }
+/* ---------------- 取車／還車拍照 ---------------- */
+const PHOTO_POS = ['左前', '左後', '右前', '右後'];
+function shrinkPhoto(file) {   // 縮到長邊 1280px、JPEG，上傳快又省空間
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, 1280 / Math.max(img.naturalWidth, img.naturalHeight));
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.naturalWidth * k); c.height = Math.round(img.naturalHeight * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url); resolve(c.toDataURL('image/jpeg', 0.72));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這張照片讀不到，請重拍')); };
+    img.src = url;
+  });
+}
+// 跳出拍照視窗；四張都拍好才能按確認，send(photos) 成功才關閉
+function photoModal(title, hint, okText, okCls, send) {
+  return new Promise(resolve => {
+    const shots = {};
+    const m = document.createElement('div'); m.className = 'mask';
+    m.innerHTML = `<div class="modal"><h3>${esc(title)}</h3><div class="hint" style="margin-top:-6px">${esc(hint)}</div>
+      <div class="photos">${PHOTO_POS.map(p => `<label class="ph" data-p="${p}"><span class="lb">📷 ${p}</span><small>點這裡拍照</small>
+        <input type="file" accept="image/*" capture="environment"></label>`).join('')}</div>
+      <div class="err" id="phErr"></div>
+      <div class="acts"><button class="btn sec" data-x="0">取消</button><button class="btn ${okCls}" data-x="1" disabled>${esc(okText)}（0/4）</button></div></div>`;
+    const ok = m.querySelector('[data-x="1"]'), err = m.querySelector('#phErr');
+    const refresh = () => { const n = Object.keys(shots).length; ok.textContent = `${okText}（${n}/4）`; ok.disabled = n < 4; };
+    m.querySelectorAll('.ph').forEach(el => el.querySelector('input').onchange = async e => {
+      const f = e.target.files[0]; if (!f) return;
+      el.querySelector('small').textContent = '處理中…'; err.textContent = '';
+      try {
+        const data = await shrinkPhoto(f); shots[el.dataset.p] = data;
+        let im = el.querySelector('img'); if (!im) { im = document.createElement('img'); el.insertBefore(im, el.firstChild); }
+        im.src = data; el.classList.add('done'); el.querySelector('small').textContent = '';
+      } catch (x) { err.textContent = x.message; el.querySelector('small').textContent = '點這裡拍照'; }
+      e.target.value = ''; refresh();
+    });
+    m.querySelector('[data-x="0"]').onclick = () => { m.remove(); resolve(false); };
+    ok.onclick = async () => {
+      ok.disabled = true; ok.textContent = '照片上傳中…'; err.textContent = '';
+      try { await send(PHOTO_POS.map(p => ({ pos: p, data: shots[p] }))); m.remove(); resolve(true); }
+      catch (x) { err.textContent = x.message; refresh(); }
+    };
+    document.body.appendChild(m);
+  });
+}
+
 async function doAct(act, id, reload) {
   let payload = { id };
-  if (act === 'pickup') {
-    const r = await modal('取車（出）', '確定現在要取車出發嗎？', [{ text: '還沒', cls: 'sec' }, { text: '確認取車', value: 1, cls: 'ok' }]);
-    if (!r) return;
-  } else if (act === 'giveBack') {
-    const r = await modal('還車（入）', '確定車子已經開回來了嗎？', [{ text: '還沒', cls: 'sec' }, { text: '確認還車', value: 1, cls: 'warn' }]);
-    if (!r) return;
+  if (act === 'pickup' || act === 'giveBack') {
+    const isOut = act === 'pickup';
+    const done = await photoModal(isOut ? '取車（出）' : '還車（入）',
+      isOut ? '出發前請拍下車子四個角落：左前、左後、右前、右後' : '還車前請拍下車子四個角落：左前、左後、右前、右後',
+      isOut ? '確認取車' : '確認還車', isOut ? 'ok' : 'warn',
+      photos => api(act, Object.assign({ photos }, payload)));
+    if (!done) return;
   } else if (act === 'cancel') {
     const r = await modal('取消登記', '確定要取消這筆登記嗎？時段會釋出給其他人。', [{ text: '不要', cls: 'sec' }, { text: '確定取消', value: 1, cls: 'bad' }]);
     if (!r) return;
   }
   try {
-    await api(act, payload);
+    if (act === 'cancel') await api(act, payload);
     toast({ pickup: '已取車，記得用完要按還車', giveBack: '已還車，謝謝！', cancel: '已取消' }[act], 'ok');
     const st = { pickup: '使用中', giveBack: '已還車', cancel: '取消' }[act];   // 先在畫面上改狀態
     const m = cache.get('mine'); if (m) { m.forEach(b => { if (b.id === id) b.status = st; }); cache.set('mine', m); }
@@ -791,12 +850,12 @@ function fillCarSelect() {
 }
 async function loadHist() {
   const key = 'hist_' + $('histMonth').value + '_' + $('histCar').value, c = cache.get(key);
-  if (c) drawHist(c); else $('histBody').innerHTML = '<tr><td colspan="6" class="empty">載入中…</td></tr>';
+  if (c) drawHist(c); else $('histBody').innerHTML = '<tr><td colspan="7" class="empty">載入中…</td></tr>';
   try {
     const rows = await api('history', { month: $('histMonth').value, carId: $('histCar').value }, !!c);
     cache.set(key, rows);
     if (key === 'hist_' + $('histMonth').value + '_' + $('histCar').value) drawHist(rows);
-  } catch (e) { if (!c) $('histBody').innerHTML = `<tr><td colspan="6" class="err">${esc(e.message)}</td></tr>`; }
+  } catch (e) { if (!c) $('histBody').innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`; }
 }
 function drawHist(rows) {
   {
@@ -804,8 +863,8 @@ function drawHist(rows) {
     const place = {};   // 預約紀錄的「說明」就是地點，取車／還車列沿用同一筆登記的地點
     rows.forEach(r => { if (r.act === '預約' && r.note && r.note !== '—') place[r.id] = r.note; });
     $('histBody').innerHTML = rows.length ? rows.map(r => `<tr><td style="white-space:nowrap">${esc(r.time.slice(5))}</td><td>${esc(r.name)}</td>
-      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(place[r.id] || '')}</td></tr>`).join('')
-      : '<tr><td colspan="6" class="empty">這個月沒有紀錄</td></tr>';
+      <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(place[r.id] || '')}</td><td>${r.photo ? `<a class="plink" href="${esc(r.photo)}" target="_blank" rel="noopener">📷 查看</a>` : ''}</td></tr>`).join('')
+      : '<tr><td colspan="7" class="empty">這個月沒有紀錄</td></tr>';
   }
 }
 
@@ -892,7 +951,7 @@ async function loadAll() {
       if (b.status === '已預約') acts = `<button class="btn bad" data-act="cancel" data-id="${b.id}">取消</button>`;
       if (b.status === '使用中') acts = `<button class="btn warn" data-act="giveBack" data-id="${b.id}">代為還車</button>`;
       return `<tr><td style="white-space:nowrap">${fmtDate(b.date)}</td><td style="white-space:nowrap">${b.start}～${b.end}</td><td>${esc(b.name)}</td>
-        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(placeOf(b))}</td><td>${statusTag(b.status)}</td><td>${acts}</td></tr>`;
+        <td>${esc(b.brand)} <b>${esc(b.plate)}</b></td><td>${esc(placeOf(b))}</td><td>${statusTag(b.status)}${b.photo ? `<br><a class="plink" href="${esc(b.photo)}" target="_blank" rel="noopener">📷 照片</a>` : ''}</td><td>${acts}</td></tr>`;
     }).join('') : '<tr><td colspan="7" class="empty">這段期間沒有登記</td></tr>';
     bindItemActs($('allBody'), loadAll);
   } catch (e) { $('allBody').innerHTML = `<tr><td colspan="7" class="err">${esc(e.message)}</td></tr>`; }
