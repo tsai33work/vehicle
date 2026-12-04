@@ -39,9 +39,10 @@ main{max-width:860px;margin:0 auto;padding:14px 14px 90px}
 .cars{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
 .car{border:1.5px solid var(--line);background:#fff;border-radius:12px;padding:12px;text-align:left;position:relative}
 .car .t{font-size:12px;color:var(--muted)}
-.car .p{font-size:20px;font-weight:700;letter-spacing:1px;margin:2px 0}
+.car .p{font-size:22px;font-weight:700;letter-spacing:1px;margin:2px 0 6px}
 .car .b{font-size:14px}
-.car .s{margin-top:6px}
+.car .pw{display:inline-flex;flex-direction:column}
+.car .s .tag{display:block;text-align:center;font-size:16px;padding:6px 8px;border-radius:8px}
 .car.on{border-color:var(--navy);background:#f3f8fd;box-shadow:0 0 0 3px rgba(74,138,196,.18)}
 .car:disabled{opacity:.5;cursor:not-allowed;background:#f7f7f7}
 .tag{display:inline-block;font-size:12px;border-radius:6px;padding:2px 8px;font-weight:600}
@@ -319,6 +320,13 @@ const device = {
   set(n, p) { store.set('vt_name', n); store.set('vt_pin', p); },
   clear() { store.del('vt_name'); store.del('vt_pin'); store.del('vt_token'); }
 };
+/* 本機快取：先顯示上次的資料，背景再向 Google 試算表同步，畫面不用等 */
+const cache = {
+  get(k) { try { return JSON.parse(localStorage.getItem('vc_' + k) || 'null'); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem('vc_' + k, JSON.stringify(v)); } catch (e) {} },
+  clearUser() { try { Object.keys(localStorage).filter(k => k.startsWith('vc_') && k !== 'vc_users').forEach(k => localStorage.removeItem(k)); } catch (e) {} }
+};
+function localNowParts() { const t = new Date(Date.now() + 8 * 3600e3).toISOString(); return { today: t.slice(0, 10), now: t.slice(11, 16) }; }
 let relogging = null;
 async function silentLogin() {
   const d = device.get(); if (!d) return false;
@@ -330,7 +338,7 @@ async function silentLogin() {
       if (!j.ok) { device.clear(); return false; }
       S.token = j.data.token; S.name = j.data.name; S.role = j.data.role; store.set('vt_token', S.token);
       return true;
-    } catch (e) { return false; } finally { setTimeout(() => relogging = null, 0); }
+    } catch (e) { return false; } finally { setTimeout(() => relogging = null, 3000); }
   })();
   return relogging;
 }
@@ -401,15 +409,17 @@ let loginName = '', loginNew = false, pinBuf = '', pinFirst = '';
 async function showLogin() {
   $('vApp').classList.add('hidden'); $('vLogin').classList.remove('hidden');
   backToNames();
-  try {
-    const all = await api('users');
+  const drawNames = all => {
     const users = all.filter(u => !BACKEND_ONLY.includes(u.name)), backs = all.filter(u => BACKEND_ONLY.includes(u.name));
     const btn = u => `<button class="${u.hasPin ? '' : 'new'}" data-n="${esc(u.name)}" data-new="${u.hasPin ? 0 : 1}">${esc(u.name)}</button>`;
     $('nameList').innerHTML = users.length ? users.map(btn).join('') : '<div class="empty">尚無人員，請管理者先建立</div>';
     $('backList').innerHTML = backs.map(btn).join('');
     $('backLink').classList.toggle('hidden', !backs.length);
     document.querySelectorAll('#nameList button,#backList button').forEach(b => b.onclick = () => pickName(b.dataset.n, b.dataset.new === '1'));
-  } catch (e) { $('nameList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+  };
+  const c = cache.get('users'); if (c) drawNames(c);
+  try { const all = await api('users', {}, !!c); cache.set('users', all); drawNames(all); }
+  catch (e) { if (!c) $('nameList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 function backToNames() { $('pickName').classList.remove('hidden'); $('pinCard').classList.add('hidden'); }
 function pickName(n, isNew) {
@@ -467,7 +477,7 @@ async function submitPin() {
 }
 function logout(expired) {
   if (!expired && S.token) api('logout', {}, true).catch(() => {});
-  S.token = ''; S.tab = 'book'; device.clear(); clearInterval(S.timer);
+  S.token = ''; S.tab = 'book'; S.entered = false; device.clear(); cache.clearUser(); clearInterval(S.timer);
   if (expired) toast('請重新輸入 PIN 登入', 'bad');
   showLogin();
 }
@@ -487,11 +497,20 @@ async function openChangePin() {
 }
 
 /* ---------------- 主程式 ---------------- */
+function applyInit(d) {
+  Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: Object.assign({}, d.slot, { minutes: 30 }) });
+}
 async function startApp() {
+  const c = cache.get('init');
+  if (c && c.me) { applyInit(c); Object.assign(S, localNowParts()); enterApp(); }   // 有快取：立刻進入畫面
   try {
-    const d = await api('init');
-    Object.assign(S, { name: d.me.name, role: d.me.role, cars: d.cars, inUse: d.inUse, today: d.today, now: d.now, slot: Object.assign({}, d.slot, { minutes: 30 }) });
+    const d = await api('init', {}, S.entered);
+    cache.set('init', d); applyInit(d);
+    if (!S.entered) enterApp(); else { appChrome(); if (S.tab === 'book') { renderBookForm(); renderSlots(); } }
   } catch (e) { if (e.code !== 'AUTH') toast(e.message, 'bad'); return; }
+  api('myList', {}, true).then(l => cache.set('mine', l)).catch(() => {});   // 預先載入「我的登記」
+}
+function appChrome() {
   $('vLogin').classList.add('hidden'); $('vApp').classList.remove('hidden');
   $('meName').textContent = S.name; $('meRole').textContent = S.role === '管理者' ? '管理者' : '';
   $('tabAdmin').classList.toggle('hidden', S.role !== '管理者');
@@ -499,14 +518,17 @@ async function startApp() {
   ['book', 'mine'].forEach(t => document.querySelector(`#tabs [data-tab="${t}"]`).classList.toggle('hidden', backOnly));
   if (backOnly && (S.tab === 'book' || S.tab === 'mine')) S.tab = S.role === '管理者' ? 'admin' : 'sched';
   $('todayLbl').textContent = '今天 ' + fmtDate(S.today);
+}
+function enterApp() {
+  S.entered = true;
+  appChrome();
   if (!S.date || S.date < S.today) S.date = S.today;
   if (!S.schedDate) S.schedDate = S.today;
   $('dateInput').min = S.today; $('dateInput').value = S.date;
   $('schedDate').value = S.schedDate;
   $('histMonth').value = S.today.slice(0, 7);
   $('allFrom').value = addDays(S.today, -7); $('allTo').value = addDays(S.today, 30);
-  renderBookForm();
-  await loadDay();
+  renderBookForm(); renderSlots();
   showTab(S.tab);
   clearInterval(S.timer);
   S.timer = setInterval(autoSync, REFRESH_MS);
@@ -522,7 +544,7 @@ function showTab(tab) {
   S.tab = tab;
   document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   ['book', 'sched', 'mine', 'hist', 'admin'].forEach(t => $('p' + t[0].toUpperCase() + t.slice(1)).classList.toggle('hidden', t !== tab));
-  if (tab === 'book') loadDay(true);
+  if (tab === 'book') { renderBookForm(); renderSlots(); loadDay(true); }
   if (tab === 'sched') loadSched();
   if (tab === 'mine') loadMine();
   if (tab === 'hist') { fillCarSelect(); loadHist(); }
@@ -543,9 +565,9 @@ function renderBookForm() {
   $('carList').innerHTML = cars.length ? cars.map(c => {
     const u = S.inUse[c.id];
     let st = c.status === '維修' ? '<span class="tag bad">維修中</span>'
-      : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在場</span>';
+      : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在家</span>';
     return `<button class="car ${S.carId === c.id ? 'on' : ''}" data-id="${c.id}" ${c.status !== '可用' ? 'disabled' : ''}>
-      <div class="t">${esc(c.type)}</div><div class="p">${esc(c.plate)}</div><div class="b">${esc(c.brand)}</div><div class="s">${st}</div></button>`;
+      <div class="t">${esc(c.type)}｜${esc(c.brand)}</div><div class="pw"><div class="p">${esc(c.plate)}</div><div class="s">${st}</div></div></button>`;
   }).join('') : `<div class="empty">還沒有${S.type}資料${S.role === '管理者' ? '，請到「管理後台 → 車輛管理」新增' : '，請洽管理者'}</div>`;
   $('carList').querySelectorAll('.car').forEach(b => b.onclick = () => { S.carId = b.dataset.id; resetSel(); renderBookForm(); renderSlots(); });
 
@@ -563,19 +585,28 @@ function renderBookForm() {
 $('place').oninput = renderSummary;
 $('dateInput').onchange = e => { if (e.target.value) setDate(e.target.value < S.today ? S.today : e.target.value); };
 
-function setDate(d) { S.date = d; $('dateInput').value = d; resetSel(); renderBookForm(); loadDay(); }
+function setDate(d) { S.date = d; S.dayKey = ''; $('dateInput').value = d; resetSel(); if (!cache.get('day_' + d)) S.dayBookings = []; renderBookForm(); renderSlots(); loadDay(); }
 function resetSel() { S.selA = -1; S.selB = -1; S.pickStage = 0; }
 
+function applyDay(d) {
+  S.dayBookings = d.bookings; S.inUse = d.inUse; S.cars = d.cars;
+  if (d.today) { S.today = d.today; S.now = d.now; }
+}
 async function loadDay(quiet) {
-  if (!S.token) return;
+  if (!S.token && !device.get()) return;
+  const key = 'day_' + S.date, c = cache.get(key);
+  if (c && S.dayKey !== key) { applyDay(c); S.dayKey = key; renderBookForm(); renderSlots(); }
   try {
-    const d = await api('day', { date: S.date }, quiet);
+    const d = await api('day', { date: S.date }, quiet || !!c);
+    cache.set(key, d);
+    if (key !== 'day_' + S.date) return;   // 使用者已換日期
+    S.dayKey = key;
     S.dayBookings = d.bookings; S.inUse = d.inUse; S.cars = d.cars; S.today = d.today; S.now = d.now;
     // 若已選時段被別人搶先登記，清掉選取
     if (S.selA >= 0 && rangeBusy(S.selA, S.selB)) { resetSel(); toast('你選的時段剛剛被別人登記了，請重新選擇', 'bad'); }
     renderBookForm(); renderSlots();
     $('syncLbl').textContent = '已與 Google 試算表同步 ' + S.now;
-  } catch (e) { if (!quiet) toast(e.message, 'bad'); }
+  } catch (e) { if (!quiet && !c) toast(e.message, 'bad'); }
 }
 
 function cells() {
@@ -643,10 +674,12 @@ async function confirmBook() {
     [{ text: '再改一下', cls: 'sec' }, { text: '確定登記', value: 1 }]);
   if (!ok) return;
   try {
-    await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: pl });
+    const nb = await api('book', { carId: S.carId, date: S.date, start: r.start, end: r.end, purpose: pl });
     toast(`登記完成：${carLabel(car)} ${r.start}～${r.end}`, 'ok');
     resetSel(); $('place').value = '';
-    await loadDay();
+    S.dayBookings.push(nb); renderSlots();                     // 立刻顯示，不等重新讀取
+    const m = cache.get('mine') || []; m.unshift(nb); cache.set('mine', m);
+    loadDay(true);
   } catch (e) {
     toast(e.message, 'bad');
     if (e.code === 'CLASH') { resetSel(); loadDay(); }
@@ -663,9 +696,17 @@ function renderSchedDates() {
 $('schedDate').onchange = e => { if (e.target.value) { S.schedDate = e.target.value; loadSched(); } };
 async function loadSched(quiet) {
   renderSchedDates();
+  const key = 'day_' + S.schedDate, c = cache.get(key);
+  if (c) drawSched(c); else $('schedBody').innerHTML = '<div class="empty">載入中…</div>';
   try {
-    const d = await api('day', { date: S.schedDate }, quiet);
-    S.inUse = d.inUse; S.cars = d.cars; S.now = d.now; S.today = d.today;
+    const d = await api('day', { date: S.schedDate }, quiet || !!c);
+    cache.set(key, d);
+    if (key === 'day_' + S.schedDate && S.tab === 'sched') drawSched(d);
+  } catch (e) { if (!quiet && !c) toast(e.message, 'bad'); }
+}
+function drawSched(d) {
+  {
+    S.inUse = d.inUse; S.cars = d.cars; if (d.today) { S.now = d.now; S.today = d.today; }
     const st = toMin(S.slot.start), en = toMin(S.slot.end), span = en - st;
     const cars = S.cars.filter(c => c.status !== '停用');
     if (!cars.length) { $('schedBody').innerHTML = '<div class="empty">尚未建立車輛</div>'; return; }
@@ -673,7 +714,7 @@ async function loadSched(quiet) {
     cars.forEach(c => {
       const bs = d.bookings.filter(b => b.carId === c.id).sort((a, b) => a.start.localeCompare(b.start));
       const u = S.inUse[c.id];
-      const st8 = c.status === '維修' ? '<span class="tag bad">維修中</span>' : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在場</span>';
+      const st8 = c.status === '維修' ? '<span class="tag bad">維修中</span>' : u ? `<span class="tag warn">${esc(u.name)} 使用中</span>` : '<span class="tag ok">在家</span>';
       html += `<div class="tl"><div class="hd"><b>${c.type === '汽車' ? '🚗' : '🛵'} ${esc(carLabel(c))}</b>${st8}</div><div class="bar">`;
       for (let m = 60; m < span; m += 60) html += `<div class="hr" style="left:${m / span * 100}%"></div>`;
       bs.forEach(b => {
@@ -688,17 +729,21 @@ async function loadSched(quiet) {
       html += '</div>';
     });
     $('schedBody').innerHTML = html + `<div class="sync">已同步 ${S.now}・每 30 秒自動更新</div>`;
-  } catch (e) { if (!quiet) toast(e.message, 'bad'); }
+  }
 }
 
 /* ---------------- 我的登記 ---------------- */
+function drawMine(list) {
+  $('mineList').innerHTML = list.length ? list.map(b => itemHtml(b, true)).join('') : '<div class="empty">最近沒有登記紀錄</div>';
+  bindItemActs($('mineList'), loadMine);
+}
 async function loadMine() {
-  $('mineList').innerHTML = '<div class="empty">載入中…</div>';
+  const c = cache.get('mine');
+  if (c) drawMine(c); else $('mineList').innerHTML = '<div class="empty">載入中…</div>';
   try {
-    const list = await api('myList');
-    $('mineList').innerHTML = list.length ? list.map(b => itemHtml(b, true)).join('') : '<div class="empty">最近沒有登記紀錄</div>';
-    bindItemActs($('mineList'), loadMine);
-  } catch (e) { $('mineList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
+    const list = await api('myList', {}, !!c);
+    cache.set('mine', list); if (S.tab === 'mine') drawMine(list);
+  } catch (e) { if (!c) $('mineList').innerHTML = `<div class="err">${esc(e.message)}</div>`; }
 }
 function itemHtml(b, mine) {
   let acts = '';
@@ -727,6 +772,13 @@ async function doAct(act, id, reload) {
   try {
     await api(act, payload);
     toast({ pickup: '已取車，記得用完要按還車', giveBack: '已還車，謝謝！', cancel: '已取消' }[act], 'ok');
+    const st = { pickup: '使用中', giveBack: '已還車', cancel: '取消' }[act];   // 先在畫面上改狀態
+    const m = cache.get('mine'); if (m) { m.forEach(b => { if (b.id === id) b.status = st; }); cache.set('mine', m); }
+    S.dayBookings.forEach(b => { if (b.id === id) b.status = st; });
+    const bk = (m || []).concat(S.dayBookings).find(b => b.id === id);
+    if (bk && act === 'pickup') S.inUse[bk.carId] = { name: bk.name, id };
+    if (bk && act === 'giveBack') delete S.inUse[bk.carId];
+    Object.keys(localStorage).filter(k => k.startsWith('vc_day_')).forEach(k => localStorage.removeItem(k));
     reload();
   } catch (e) { toast(e.message, 'bad'); }
 }
@@ -738,16 +790,23 @@ function fillCarSelect() {
   $('histCar').value = v;
 }
 async function loadHist() {
-  $('histBody').innerHTML = '<tr><td colspan="6" class="empty">載入中…</td></tr>';
+  const key = 'hist_' + $('histMonth').value + '_' + $('histCar').value, c = cache.get(key);
+  if (c) drawHist(c); else $('histBody').innerHTML = '<tr><td colspan="6" class="empty">載入中…</td></tr>';
   try {
-    const rows = await api('history', { month: $('histMonth').value, carId: $('histCar').value });
+    const rows = await api('history', { month: $('histMonth').value, carId: $('histCar').value }, !!c);
+    cache.set(key, rows);
+    if (key === 'hist_' + $('histMonth').value + '_' + $('histCar').value) drawHist(rows);
+  } catch (e) { if (!c) $('histBody').innerHTML = `<tr><td colspan="6" class="err">${esc(e.message)}</td></tr>`; }
+}
+function drawHist(rows) {
+  {
     const tagOf = a => a.indexOf('取車') === 0 ? 'warn' : a.indexOf('還車') === 0 ? 'ok' : a === '取消' ? 'mute' : 'info';
     const place = {};   // 預約紀錄的「說明」就是地點，取車／還車列沿用同一筆登記的地點
     rows.forEach(r => { if (r.act === '預約' && r.note && r.note !== '—') place[r.id] = r.note; });
     $('histBody').innerHTML = rows.length ? rows.map(r => `<tr><td style="white-space:nowrap">${esc(r.time.slice(5))}</td><td>${esc(r.name)}</td>
       <td><span class="tag ${tagOf(r.act)}">${esc(r.act)}</span></td><td>${esc(r.car)}</td><td>${esc(r.slot)}</td><td>${esc(place[r.id] || '')}</td></tr>`).join('')
       : '<tr><td colspan="6" class="empty">這個月沒有紀錄</td></tr>';
-  } catch (e) { $('histBody').innerHTML = `<tr><td colspan="6" class="err">${esc(e.message)}</td></tr>`; }
+  }
 }
 
 /* ---------------- 管理後台 ---------------- */
@@ -759,8 +818,12 @@ function showAdmin(a) {
   if (a === 'users') loadUsers(); if (a === 'cars') loadCars(); if (a === 'all') loadAll();
 }
 async function loadUsers() {
-  try {
-    const us = await api('adminUsers');
+  const c = cache.get('adminUsers'); if (c) drawUsers(c);
+  try { const us = await api('adminUsers', {}, !!c); cache.set('adminUsers', us); drawUsers(us); }
+  catch (e) { toast(e.message, 'bad'); }
+}
+function drawUsers(us) {
+  {
     $('userBody').innerHTML = us.map(u => `<tr><td>${u.name === S.name ? '' : `<button class="del" title="刪除" data-u="${esc(u.name)}" data-op="del">✕</button>`}</td><td><b>${esc(u.name)}</b></td>
       <td>${u.role === '管理者' ? '<span class="tag info">管理者</span>' : '一般'}</td>
       <td>${u.status === '啟用' ? '<span class="tag ok">啟用</span>' : '<span class="tag mute">停用</span>'}</td>
@@ -771,7 +834,7 @@ async function loadUsers() {
         <button class="btn ${u.status === '啟用' ? 'bad' : 'ok'} sm" data-u="${esc(u.name)}" data-op="status">${u.status === '啟用' ? '停用' : '啟用'}</button>
       </div></td></tr>`).join('');
     $('userBody').querySelectorAll('[data-op]').forEach(b => b.onclick = () => userOp(b.dataset.u, b.dataset.op, us.find(x => x.name === b.dataset.u)));
-  } catch (e) { toast(e.message, 'bad'); }
+  }
 }
 async function userOp(name, op, u) {
   try {
